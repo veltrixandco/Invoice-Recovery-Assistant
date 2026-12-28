@@ -22,6 +22,16 @@ npm.cmd run dev
 
 Open `http://localhost:3000`.
 
+## Plans and Billing
+
+- Free is permanent and has no trial end date.
+- Starter, Growth, and Team start a one-time 7-day trial without collecting a payment method. A trial never charges automatically; at expiry the workspace moves to Free.
+- Paid billing begins only after the owner confirms Stripe Checkout. Plan changes on an active Stripe subscription update the recurring price for the next billing period without a prorated charge; cancellation is scheduled for the paid period end.
+- Published monthly prices are Starter `$19`, Growth `$49`, and Team `$99`. Annual prices remain `$180`, `$468`, and `$948` respectively.
+- Configure matching Stripe Price IDs before enabling paid checkout: `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_GROWTH`, `STRIPE_PRICE_TEAM`, and the three `*_ANNUAL` variables. Checkout verifies amount, currency, and interval against the published plan values.
+- Configure `CRON_SECRET` in Vercel so the daily `/api/billing/trial-lifecycle` job can send pre-expiry notices and reconcile expired trials and canceled subscriptions.
+- Apply the Prisma schema update to the database before deploying this code. The additive SQL is in `prisma/migrations/20261222184500_paid_trial_lifecycle/migration.sql`; this project’s quick start uses `npx prisma db push`.
+
 ## Verification
 
 ```powershell

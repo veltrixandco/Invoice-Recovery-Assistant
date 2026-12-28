@@ -50,6 +50,7 @@ export default function ReportsPage() {
   const [currency, setCurrency] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [canExportPdf, setCanExportPdf] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -65,12 +66,22 @@ export default function ReportsPage() {
     };
   }, [currency]);
 
+  useEffect(() => {
+    fetch("/api/billing")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const billing = await res.json();
+        setCanExportPdf(Boolean(billing.currentPlan?.limits?.advancedReports));
+      })
+      .catch(() => setCanExportPdf(false));
+  }, []);
+
   async function handleExportCsv() {
     setError("");
     const res = await fetch("/api/invoices/export");
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
-      setError(d.error || "CSV export requires Growth or Scale plan");
+      setError(d.error || "CSV export requires Growth or Team plan");
       return;
     }
     const blob = await res.blob();
@@ -115,13 +126,25 @@ export default function ReportsPage() {
               <Download className="h-3.5 w-3.5" />
               Export CSV
             </button>
-            <a
-              href="/api/reports/pdf"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download PDF
-            </a>
+            {canExportPdf ? (
+              <a
+                href="/api/reports/pdf"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download PDF
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="PDF reports are available on Growth and Team."
+                className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-slate-200 px-3.5 py-2 text-xs font-medium text-slate-500"
+              >
+                <Download className="h-3.5 w-3.5" />
+                PDF on Growth/Team
+              </button>
+            )}
           </div>
         </div>
 

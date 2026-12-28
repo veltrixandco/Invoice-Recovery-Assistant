@@ -6,6 +6,9 @@ import { hashPassword, setSessionCookie } from "@/lib/auth";
 import { isSupportedCurrency } from "@/lib/currencies";
 import { seedDefaultReminderRules } from "@/lib/defaults";
 import { recordAuditLog } from "@/lib/audit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { dispatchViaProvider } from "@/lib/email-provider";
+import { getPlanDefinition, PAID_TRIAL_DAYS } from "@/lib/plans";
 import { handleApiError, jsonError } from "@/lib/api-utils";
 
 const registerSchema = z.object({
@@ -18,6 +21,7 @@ const registerSchema = z.object({
     .min(2, "Organization name must be at least 2 characters")
     .max(100),
   baseCurrency: z.string().trim().toUpperCase().default("USD"),
+  planTier: z.enum(["FREE", "STARTER", "GROWTH", "TEAM"]).default("FREE"),
 });
 
 function slugify(input: string): string {
@@ -32,6 +36,13 @@ function slugify(input: string): string {
 
 export async function POST(request: Request) {
   try {
+    const rateLimit = checkRateLimit(`register:${getClientIp(request)}`, 5, 60_000);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many registration attempts. Please try again shortly." },
+        { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } }
+      );
+    }
     const body = await request.json();
     const data = registerSchema.parse(body);
 
@@ -49,9 +60,11 @@ export async function POST(request: Request) {
     const passwordHash = await hashPassword(data.password);
     const slug = slugify(data.organizationName);
     const emailVerificationToken = crypto.randomBytes(24).toString("hex");
-    const userCount = await prisma.user.count();
-    const isFirstUser = userCount === 0;
-
+    const trialStartedAt = new Date();
+    const isPaidPlan = data.planTier !== "FREE";
+    const trialEndsAt = isPaidPlan
+      ? new Date(trialStartedAt.getTime() + PAID_TRIAL_DAYS * 86_400_000)
+      : null;
     const result = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
@@ -59,7 +72,7 @@ export async function POST(request: Request) {
           email: data.email,
           passwordHash,
           emailVerificationToken,
-          isPlatformAdmin: isFirstUser,
+          ...(isPaidPlan ? { trialUsedAt: trialStartedAt } : {}),
         },
       });
 
@@ -71,9 +84,10 @@ export async function POST(request: Request) {
           billingEmail: data.email,
           senderName: data.organizationName,
           replyToEmail: data.email,
-          planTier: "STARTER",
-          subscriptionStatus: "TRIALING",
-          trialEndsAt: new Date(Date.now() + 14 * 86_400_000),
+          planTier: data.planTier,
+          subscriptionStatus: isPaidPlan ? "TRIALING" : "ACTIVE",
+          trialStartedAt: isPaidPlan ? trialStartedAt : null,
+          trialEndsAt,
         },
       });
 
@@ -88,7 +102,18 @@ export async function POST(request: Request) {
       return { user, organization };
     });
 
-    await seedDefaultReminderRules(result.organization.id);
+    await seedDefaultReminderRules(
+      result.organization.id,
+      getPlanDefinition(data.planTier).limits.maxReminderRules
+    );
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const verificationDelivery = await dispatchViaProvider({
+      to: result.user.email,
+      orgName: result.organization.name,
+      replyTo: result.organization.replyToEmail,
+      subject: "Verify your Invoice Recovery Assistant account",
+      text: `Hi ${result.user.name},\n\nVerify your email address to complete your account setup:\n${appUrl}/verify-email?token=${emailVerificationToken}\n\nIf you did not create this account, you can ignore this email.`,
+    });
     await recordAuditLog({
       actorUserId: result.user.id,
       organizationId: result.organization.id,
@@ -118,6 +143,7 @@ export async function POST(request: Request) {
           baseCurrency: result.organization.baseCurrency,
           planTier: result.organization.planTier,
         },
+        emailVerificationDelivery: verificationDelivery.status,
       },
       { status: 201 }
     );

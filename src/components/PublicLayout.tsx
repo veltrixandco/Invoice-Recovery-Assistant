@@ -81,7 +81,9 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
             <div className="font-semibold text-slate-900">Legal</div>
             <div><Link href="/privacy" className="hover:underline">Privacy policy</Link></div>
             <div><Link href="/terms" className="hover:underline">Terms of service</Link></div>
+            <div><Link href="/cookies" className="hover:underline">Cookie policy</Link></div>
             <div><Link href="/dpa" className="hover:underline">DPA framework</Link></div>
+            <div><Link href="/refunds" className="hover:underline">Refund &amp; cancellation</Link></div>
           </div>
         </div>
       </footer>

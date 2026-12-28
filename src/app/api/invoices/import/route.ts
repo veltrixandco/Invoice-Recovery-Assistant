@@ -86,9 +86,9 @@ export async function POST(request: Request) {
     }
 
     const plan = getPlanDefinition(ctx.organization.planTier);
-    if (!plan.limits.csvImport && ctx.organization.subscriptionStatus !== "TRIALING") {
+    if (!plan.limits.csvImport) {
       return jsonError(
-        "CSV import is available on the Growth and Team plans (or during your free trial).",
+        "CSV import is available on the Growth and Team plans.",
         403
       );
     }

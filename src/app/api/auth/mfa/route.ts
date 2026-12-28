@@ -28,6 +28,12 @@ export async function POST(request: Request) {
     if (!user) return jsonError("User not found", 404);
 
     if (data.action === "SETUP") {
+      if (user.mfaEnabled) {
+        return jsonError(
+          "Enter a valid current authenticator code to disable MFA before setting it up again",
+          409
+        );
+      }
       const secret = generateBase32Secret();
       await prisma.user.update({
         where: { id: user.id },

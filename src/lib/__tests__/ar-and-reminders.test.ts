@@ -15,7 +15,7 @@ import {
   isSuppressedEmail,
   renderReminderTemplate,
 } from "../reminders";
-import { getPlanDefinition, getPlanPriceCents } from "../plans";
+import { getPlanDefinition, getPlanPriceCents, PAID_TRIAL_DAYS } from "../plans";
 import { isWithinSendingWindow } from "../datetime";
 import { translate, getLocaleDirection } from "../i18n";
 import crypto from "node:crypto";
@@ -269,9 +269,16 @@ test("isSuppressedEmail and buildReminderIdempotencyKey enforce stop conditions 
 });
 
 test("Plans, timezone sending window, and i18n helpers work as expected", () => {
+  assert.equal(PAID_TRIAL_DAYS, 7);
+  assert.equal(getPlanDefinition("FREE").monthlyPriceUsd, 0);
   assert.equal(getPlanDefinition("STARTER").monthlyPriceUsd, 19);
-  assert.equal(getPlanDefinition("SCALE").tier, "TEAM");
+  assert.equal(getPlanDefinition("GROWTH").monthlyPriceUsd, 49);
+  assert.equal(getPlanDefinition("TEAM").monthlyPriceUsd, 99);
+  assert.equal(getPlanDefinition("FREE").limits.maxReminderRules, 3);
+  assert.equal(getPlanDefinition("TEAM").tier, "TEAM");
+  assert.equal(getPlanPriceCents("STARTER", "ANNUAL"), 18000);
   assert.equal(getPlanPriceCents("GROWTH", "ANNUAL"), 46800);
+  assert.equal(getPlanPriceCents("TEAM", "ANNUAL"), 94800);
 
   // Monday 14:00 UTC -> 10:00 AM EDT in America/New_York (inside 9..18 window)
   const monAfternoonUtc = new Date("2026-06-15T14:00:00Z");

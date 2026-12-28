@@ -37,12 +37,12 @@ export async function POST(request: Request) {
       );
       await prisma.organization.update({
         where: { id: orgId },
-        data: { planTier, subscriptionStatus: "ACTIVE" },
+        data: { planTier, subscriptionStatus: "ACTIVE", cancelAtPeriodEnd: false },
       });
     } else if (orgId && eventType === "subscription.canceled") {
       await prisma.organization.update({
         where: { id: orgId },
-        data: { planTier: "FREE", subscriptionStatus: "CANCELED" },
+        data: { planTier: "FREE", subscriptionStatus: "CANCELED", cancelAtPeriodEnd: false },
       });
     }
 
@@ -88,12 +88,23 @@ export async function POST(request: Request) {
     const session = event.data.object as Stripe.Checkout.Session;
     orgId = session.metadata?.organizationId;
     const planTier = normalizePlanTier(session.metadata?.planTier || "STARTER");
+    const subscription = typeof session.subscription === "string"
+      ? await stripe.subscriptions.retrieve(session.subscription)
+      : null;
     if (orgId) {
       await prisma.organization.update({
         where: { id: orgId },
         data: {
-          planTier,
-          subscriptionStatus: "ACTIVE",
+          planTier: subscription?.status === "active" || subscription?.status === "trialing" ? planTier : "FREE",
+          subscriptionStatus: subscription?.status === "trialing" ? "TRIALING" : subscription?.status === "active" ? "ACTIVE" : "PAST_DUE",
+          trialStartedAt: subscription?.status === "trialing" ? new Date() : null,
+          trialEndsAt: subscription?.status === "trialing" && subscription.trial_end
+            ? new Date(subscription.trial_end * 1000)
+            : null,
+          currentPeriodEnd: subscription?.items.data[0]?.current_period_end
+            ? new Date(subscription.items.data[0].current_period_end * 1000)
+            : null,
+          cancelAtPeriodEnd: subscription?.cancel_at_period_end ?? false,
           stripeCustomerId:
             typeof session.customer === "string" ? session.customer : null,
           stripeSubscriptionId:
@@ -111,6 +122,23 @@ export async function POST(request: Request) {
         data: { subscriptionStatus: "PAST_DUE" },
       });
     }
+  } else if (event.type === "customer.subscription.updated") {
+    const sub = event.data.object as Stripe.Subscription;
+    const planTier = sub.metadata.planTier
+      ? normalizePlanTier(sub.metadata.planTier)
+      : undefined;
+    await prisma.organization.updateMany({
+      where: { stripeSubscriptionId: sub.id },
+      data: {
+        ...(planTier ? { planTier: sub.status === "canceled" ? "FREE" : planTier } : {}),
+        ...(sub.metadata.billingInterval ? { billingInterval: sub.metadata.billingInterval === "ANNUAL" ? "ANNUAL" : "MONTHLY" } : {}),
+        subscriptionStatus: sub.status === "trialing" ? "TRIALING" : sub.status === "active" ? "ACTIVE" : sub.status === "canceled" ? "CANCELED" : "PAST_DUE",
+        cancelAtPeriodEnd: sub.cancel_at_period_end,
+        currentPeriodEnd: sub.items.data[0]?.current_period_end
+          ? new Date(sub.items.data[0].current_period_end * 1000)
+          : null,
+      },
+    });
   } else if (event.type === "customer.subscription.deleted") {
     const sub = event.data.object as Stripe.Subscription;
     await prisma.organization.updateMany({
@@ -118,6 +146,8 @@ export async function POST(request: Request) {
       data: {
         planTier: "FREE",
         subscriptionStatus: "CANCELED",
+        cancelAtPeriodEnd: false,
+        currentPeriodEnd: null,
       },
     });
   }

@@ -79,9 +79,22 @@ export default function ProfilePage() {
   }
 
   async function handleResendVerification() {
-    const res = await fetch("/api/auth/resend-verification", { method: "POST" });
-    const data = await res.json();
-    if (data.devVerifyUrl) setVerifyDevUrl(data.devVerifyUrl);
+    try {
+      const res = await fetch("/api/auth/resend-verification", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not resend verification email.");
+        return;
+      }
+      if (data.devVerifyUrl) setVerifyDevUrl(data.devVerifyUrl);
+      if (data.deliveryStatus === "SENT") {
+        setMessage("Verification email sent. Check your inbox.");
+      } else {
+        setError(data.deliveryError || "No email provider is configured.");
+      }
+    } catch {
+      setError("Network error while sending verification email.");
+    }
   }
 
   return (

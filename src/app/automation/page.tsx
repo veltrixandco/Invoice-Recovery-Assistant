@@ -78,7 +78,6 @@ export default function AutomationPage() {
   const [editTone, setEditTone] = useState("Professional");
   const [channel, setChannel] = useState("EMAIL");
   const [whatsappTemplateName, setWhatsappTemplateName] = useState("");
-  const [testEmail, setTestEmail] = useState("");
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -217,11 +216,19 @@ export default function AutomationPage() {
 
   async function sendTestEmail() {
     const response = await fetch("/api/reminders/test", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: testEmail, subject: editSubject, body: editBody }),
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        subjectTemplate: editSubject,
+        bodyTemplate: editBody,
+      }),
     });
     const data = await response.json();
-    setBanner(response.ok && data.ok ? "Test email sent." : data.error || "Test email could not be sent.");
+    if (response.ok && data.status === "SENT") {
+      setBanner(`Test email sent (${data.deliveryMode}) to ${data.recipient}.`);
+    } else {
+      setError(data.error || "Test email could not be sent.");
+    }
   }
 
   async function handleCreateRule(e: React.FormEvent) {
@@ -417,7 +424,7 @@ export default function AutomationPage() {
             <label className="block text-xs font-medium text-slate-700">Message<textarea value={editBody} onChange={e => setEditBody(e.target.value)} rows={8} className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" /></label>
             <div className="flex flex-wrap gap-1.5">{["customer_name","company_name","invoice_number","invoice_amount","currency","remaining_balance","due_date","days_overdue","payment_link","business_signature"].map(v => <button type="button" key={v} onClick={() => setEditBody(b => b + `{{${v}}}`)} className="rounded-full border border-slate-200 px-2 py-1 text-xs text-slate-600">{v}</button>)}</div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3"><div className="text-xs font-semibold text-slate-500">LIVE PREVIEW</div><div className="mt-2 text-sm font-semibold">{editSubject}</div><pre className="mt-1 whitespace-pre-wrap font-sans text-sm text-slate-700">{editBody}</pre></div>
-            <div className="flex flex-wrap gap-2"><button onClick={saveTemplate} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white">Save template</button><input type="email" value={testEmail} onChange={e => setTestEmail(e.target.value)} placeholder="Test recipient email" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" /><button disabled={!testEmail} onClick={sendTestEmail} className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50">Send test</button><button onClick={() => { setEditSubject(editingRule.subjectTemplate); setEditBody(editingRule.bodyTemplate); }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Restore saved version</button></div>
+            <div className="flex flex-wrap gap-2"><button onClick={saveTemplate} className="rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white">Save template</button><button onClick={sendTestEmail} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Send test to my email</button><button onClick={() => { setEditSubject(editingRule.subjectTemplate); setEditBody(editingRule.bodyTemplate); }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Restore saved version</button></div>
           </section>
         )}
         {/* Rules List */}
@@ -622,7 +629,9 @@ export default function AutomationPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="text-xs font-medium text-slate-700">Delivery channel
                   <select value={channel} onChange={e => setChannel(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
-                    <option value="EMAIL">Email</option><option value="WHATSAPP">WhatsApp</option><option value="BOTH">Email and WhatsApp</option>
+                    <option value="EMAIL">Email (Active)</option>
+                    <option value="WHATSAPP" disabled>WhatsApp Business (Coming Soon)</option>
+                    <option value="BOTH" disabled>Email and WhatsApp (Coming Soon)</option>
                   </select>
                 </label>
                 {channel !== "EMAIL" && <label className="text-xs font-medium text-slate-700">Approved WhatsApp template name
@@ -698,9 +707,9 @@ export default function AutomationPage() {
                     });
                     const d = await res.json();
                     setTestResult(
-                      res.ok
-                        ? `Test email dispatched (${d.deliveryMode}) to ${d.recipient}`
-                        : d.error || "Test failed"
+                      res.ok && d.status === "SENT"
+                        ? `Test email sent (${d.deliveryMode}) to ${d.recipient}`
+                        : d.error || "Test email could not be sent"
                     );
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"

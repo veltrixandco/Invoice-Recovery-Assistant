@@ -129,21 +129,37 @@ export async function PATCH(request: Request) {
     const data = adminActionSchema.parse(body);
 
     if (data.action === "UPDATE_ORG_SUBSCRIPTION") {
+      const now = new Date();
       const updated = await prisma.organization.update({
         where: { id: data.organizationId },
         data: {
           planTier: data.planTier,
           subscriptionStatus: data.subscriptionStatus,
-          ...(data.extendTrialDays && data.extendTrialDays > 0
+          ...(data.subscriptionStatus === "TRIALING"
             ? {
+                trialStartedAt: now,
                 trialEndsAt: new Date(
-                  Date.now() + data.extendTrialDays * 86_400_000
+                  now.getTime() + (data.extendTrialDays || 14) * 86_400_000
                 ),
               }
             : {}),
         },
-        select: { id: true, planTier: true, subscriptionStatus: true, trialEndsAt: true },
+        select: { id: true, planTier: true, subscriptionStatus: true, trialStartedAt: true, trialEndsAt: true },
       });
+
+      if (data.subscriptionStatus === "TRIALING") {
+        const ownerMembership = await prisma.membership.findFirst({
+          where: { organizationId: data.organizationId, role: "OWNER" },
+          orderBy: { createdAt: "asc" },
+          select: { userId: true },
+        });
+        if (ownerMembership) {
+          await prisma.user.updateMany({
+            where: { id: ownerMembership.userId, trialUsedAt: null },
+            data: { trialUsedAt: now },
+          });
+        }
+      }
 
       await recordAuditLog({
         actorUserId: ctx.user.id,

@@ -9,26 +9,27 @@ datasource db {
 }
 
 model User {
-  id                     String       @id @default(cuid())
-  email                  String       @unique
+  id                     String    @id @default(cuid())
+  email                  String    @unique
   name                   String
   passwordHash           String
   emailVerified          DateTime?
-  emailVerificationToken String?      @unique
-  passwordResetToken     String?      @unique
+  emailVerificationToken String?   @unique
+  passwordResetToken     String?   @unique
   passwordResetExpires   DateTime?
   country                String?
-  preferredLanguage      String       @default("en")
-  timezone               String       @default("UTC")
-  mfaEnabled             Boolean      @default(false)
+  preferredLanguage      String    @default("en")
+  timezone               String    @default("UTC")
+  mfaEnabled             Boolean   @default(false)
   mfaSecret              String?
-  isPlatformAdmin        Boolean      @default(false)
-  sessionVersion         Int          @default(1)
-  createdAt              DateTime     @default(now())
-  updatedAt              DateTime     @updatedAt
+  isPlatformAdmin        Boolean   @default(false)
+  sessionVersion         Int       @default(1)
+  trialUsedAt            DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
-  memberships      Membership[]
-  assignedInvoices Invoice[]        @relation("AssignedInvoices")
+  memberships            Membership[]
+  assignedInvoices       Invoice[]               @relation("AssignedInvoices")
   auditLogs              AuditLog[]
   supportRequests        SupportRequest[]
   notifications          Notification[]
@@ -36,60 +37,62 @@ model User {
 }
 
 model Organization {
-  id                      String    @id @default(cuid())
-  name                    String
-  slug                    String    @unique
-  website                 String?
-  businessType            String?
-  country                 String?
-  address                 String?
-  billingEmail            String?
-  logoUrl                 String?
-  phone                   String?
-  baseCurrency            String    @default("USD")
-  timezone                String    @default("UTC")
-  defaultPaymentTermsDays Int       @default(30)
-  preferredReminderLang   String    @default("en")
-  businessSignature       String?
-  workingDays             String    @default("MON,TUE,WED,THU,FRI")
-  sendingHoursStart       Int       @default(9)
-  sendingHoursEnd         Int       @default(18)
-  automationEnabled       Boolean   @default(false)
-  automationApprovedAt    DateTime?
-  maxRemindersPerInvoice  Int       @default(6)
-  weekendBehavior         String    @default("SKIP") // SKIP | SEND
-  approvalMode            String    @default("AUTO") // AUTO | MANUAL_APPROVAL
-  suppressionList         String?
-  whatsappEnabled         Boolean   @default(false)
+  id                        String    @id @default(cuid())
+  name                      String
+  slug                      String    @unique
+  website                   String?
+  businessType              String?
+  country                   String?
+  address                   String?
+  billingEmail              String?
+  logoUrl                   String?
+  phone                     String?
+  baseCurrency              String    @default("USD")
+  timezone                  String    @default("UTC")
+  defaultPaymentTermsDays   Int       @default(30)
+  preferredReminderLang     String    @default("en")
+  businessSignature         String?
+  workingDays               String    @default("MON,TUE,WED,THU,FRI")
+  sendingHoursStart         Int       @default(9)
+  sendingHoursEnd           Int       @default(18)
+  automationEnabled         Boolean   @default(false)
+  automationApprovedAt      DateTime?
+  maxRemindersPerInvoice    Int       @default(6)
+  weekendBehavior           String    @default("SKIP") // SKIP | SEND
+  approvalMode              String    @default("AUTO") // AUTO | MANUAL_APPROVAL
+  suppressionList           String?
+  whatsappEnabled           Boolean   @default(false)
   whatsappBusinessAccountId String?
-  whatsappPhoneNumberId   String?
-  whatsappDisplayPhone    String?
-  whatsappAccessToken     String?
-  whatsappFallbackToEmail Boolean   @default(true)
-  whatsappMonthlyLimit    Int       @default(500)
-  onboardingCompleted     Boolean   @default(false)
-  onboardingStep          Int       @default(1)
-  senderName              String?
-  senderEmail             String?
-  replyToEmail            String?
-  planTier                String    @default("FREE") // FREE | STARTER | GROWTH | TEAM
-  billingInterval         String    @default("MONTHLY") // MONTHLY | ANNUAL
-  subscriptionStatus      String    @default("TRIALING") // ACTIVE | TRIALING | PAST_DUE | CANCELED | EXPIRED
-  trialEndsAt             DateTime?
-  stripeCustomerId        String?
-  stripeSubscriptionId    String?
-  currentPeriodEnd        DateTime?
-  createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
+  whatsappPhoneNumberId     String?
+  whatsappDisplayPhone      String?
+  whatsappAccessToken       String?
+  whatsappFallbackToEmail   Boolean   @default(true)
+  whatsappMonthlyLimit      Int       @default(500)
+  onboardingCompleted       Boolean   @default(false)
+  onboardingStep            Int       @default(1)
+  senderName                String?
+  senderEmail               String?
+  replyToEmail              String?
+  planTier                  String    @default("FREE") // FREE | STARTER | GROWTH | TEAM
+  billingInterval           String    @default("MONTHLY") // MONTHLY | ANNUAL
+  subscriptionStatus        String    @default("ACTIVE") // ACTIVE | TRIALING | PAST_DUE | CANCELED | EXPIRED
+  trialStartedAt            DateTime?
+  trialEndsAt               DateTime?
+  stripeCustomerId          String?
+  stripeSubscriptionId      String?
+  currentPeriodEnd          DateTime?
+  cancelAtPeriodEnd         Boolean   @default(false)
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
 
-  memberships       Membership[]
-  clients           Client[]
-  invoices          Invoice[]
-  paymentRecords    PaymentRecord[]
-  reminderRules     ReminderRule[]
-  reminderLogs      ReminderLog[]
-  customerResponses CustomerResponse[]
-  auditLogs         AuditLog[]
+  memberships          Membership[]
+  clients              Client[]
+  invoices             Invoice[]
+  paymentRecords       PaymentRecord[]
+  reminderRules        ReminderRule[]
+  reminderLogs         ReminderLog[]
+  customerResponses    CustomerResponse[]
+  auditLogs            AuditLog[]
   supportRequests      SupportRequest[]
   notifications        Notification[]
   importJobs           ImportJob[]
@@ -99,7 +102,7 @@ model Organization {
 
 model BillingEvent {
   id              String   @id @default(cuid())
-  provider        String   // SANDBOX | PADDLE | STRIPE
+  provider        String // INTERNAL | SANDBOX | PADDLE | STRIPE
   externalEventId String   @unique
   eventType       String
   organizationId  String?
@@ -136,20 +139,20 @@ model Membership {
 }
 
 model Client {
-  id                String   @id @default(cuid())
-  organizationId    String
-  companyName       String
-  contactName       String
-  email             String
-  secondaryEmail    String?
-  phone             String?
-  country           String?
-  billingAddress    String?
-  taxId             String?
-  preferredCurrency String   @default("USD")
-  preferredLanguage String   @default("en")
-  paymentTermsDays  Int      @default(30)
-  timezone          String   @default("UTC")
+  id                    String    @id @default(cuid())
+  organizationId        String
+  companyName           String
+  contactName           String
+  email                 String
+  secondaryEmail        String?
+  phone                 String?
+  country               String?
+  billingAddress        String?
+  taxId                 String?
+  preferredCurrency     String    @default("USD")
+  preferredLanguage     String    @default("en")
+  paymentTermsDays      Int       @default(30)
+  timezone              String    @default("UTC")
   notes                 String?
   status                String    @default("ACTIVE") // ACTIVE | ARCHIVED
   doNotContact          Boolean   @default(false)
@@ -203,9 +206,9 @@ model Invoice {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  client            Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  assignedTo        User?              @relation("AssignedInvoices", fields: [assignedToId], references: [id], onDelete: SetNull)
+  organization      Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client            Client               @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  assignedTo        User?                @relation("AssignedInvoices", fields: [assignedToId], references: [id], onDelete: SetNull)
   lineItems         InvoiceLineItem[]
   payments          PaymentRecord[]
   reminderLogs      ReminderLog[]
@@ -255,7 +258,7 @@ model PaymentRecord {
   organizationId String
   invoiceId      String
   entryType      String   @default("PAYMENT") // PAYMENT | REVERSAL | REFUND | ADJUSTMENT
-  amountCents    Int      // Positive for payments, negative for reversals/refunds
+  amountCents    Int // Positive for payments, negative for reversals/refunds
   currency       String
   paymentMethod  String   @default("BANK_TRANSFER") // BANK_TRANSFER | CARD | UPI | CASH | CHEQUE | PAYPAL | OTHER
   reference      String?
@@ -275,7 +278,7 @@ model ReminderRule {
   id                   String   @id @default(cuid())
   organizationId       String
   name                 String
-  triggerType          String   // BEFORE_DUE | ON_DUE | AFTER_DUE
+  triggerType          String // BEFORE_DUE | ON_DUE | AFTER_DUE
   offsetDays           Int      @default(0)
   channel              String   @default("EMAIL") // EMAIL | WHATSAPP | BOTH
   whatsappTemplateName String?
@@ -323,17 +326,17 @@ model WhatsAppMessageLog {
 }
 
 model ReminderLog {
-  id             String   @id @default(cuid())
-  organizationId String
-  invoiceId      String
-  ruleId         String?
+  id                String   @id @default(cuid())
+  organizationId    String
+  invoiceId         String
+  ruleId            String?
   idempotencyKey    String?  @unique
   providerMessageId String?
   recipientEmail    String
   subject           String
   body              String
   deliveryMode      String   @default("LOCAL_OUTBOX") // RESEND | POSTMARK | SMTP | LOCAL_OUTBOX
-  status            String   @default("SENT")         // QUEUED | SENT | DELIVERED | BOUNCED | REJECTED | SUPPRESSED | FAILED | SKIPPED
+  status            String   @default("SENT") // QUEUED | SENT | DELIVERED | BOUNCED | REJECTED | SUPPRESSED | FAILED | SKIPPED
   errorMessage      String?
   sentAt            DateTime @default(now())
 
@@ -347,14 +350,14 @@ model ReminderLog {
 }
 
 model EmailEvent {
-  id                String   @id @default(cuid())
-  organizationId    String
-  reminderLogId     String?
-  provider          String
-  externalEventId   String   @unique
-  eventType         String   // DELIVERED | BOUNCED | COMPLAINED | OPENED | CLICKED | FAILED
-  recipientEmail    String
-  occurredAt        DateTime @default(now())
+  id              String   @id @default(cuid())
+  organizationId  String
+  reminderLogId   String?
+  provider        String
+  externalEventId String   @unique
+  eventType       String // DELIVERED | BOUNCED | COMPLAINED | OPENED | CLICKED | FAILED
+  recipientEmail  String
+  occurredAt      DateTime @default(now())
 
   reminderLog ReminderLog? @relation(fields: [reminderLogId], references: [id], onDelete: SetNull)
 
@@ -365,9 +368,9 @@ model CustomerResponse {
   id             String    @id @default(cuid())
   organizationId String
   invoiceId      String
-  authorType     String    // CLIENT | TEAM
+  authorType     String // CLIENT | TEAM
   authorName     String
-  responseType   String    // PROMISE_TO_PAY | DISPUTE | EXTENSION_REQUEST | GENERAL_REPLY | INTERNAL_NOTE
+  responseType   String // PROMISE_TO_PAY | DISPUTE | EXTENSION_REQUEST | GENERAL_REPLY | INTERNAL_NOTE
   message        String
   promisedDate   DateTime?
   isResolved     Boolean   @default(false)

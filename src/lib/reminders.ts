@@ -1,9 +1,14 @@
-import nodemailer from "nodemailer";
 import { prisma } from "./prisma";
 import { formatMoney } from "./currencies";
 import { computeBalanceCents, computeEffectiveStatus, diffDaysUtc } from "./ar";
 import { createOrgNotification } from "./notifications";
 import { sendWhatsAppTemplate } from "./whatsapp";
+import { getPlanDefinition } from "./plans";
+import {
+  detectEmailProvider,
+  dispatchViaProvider,
+  EmailProviderMode,
+} from "./email-provider";
 
 export interface TemplateContext {
   clientName: string;
@@ -88,54 +93,23 @@ async function dispatchEmail(params: {
   replyTo?: string | null;
   subject: string;
   text: string;
-}): Promise<{ deliveryMode: "RESEND" | "SMTP" | "LOCAL_OUTBOX"; status: "SENT" | "FAILED"; error?: string }> {
-  const provider = process.env.EMAIL_PROVIDER?.toUpperCase() || (isResendConfigured() ? "RESEND" : "SMTP");
-  if (provider === "RESEND" && isResendConfigured()) {
-    try {
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `email-${Buffer.from(`${params.to}:${params.subject}:${params.text}`).toString("base64url").slice(0, 64)}` },
-        body: JSON.stringify({ from: `${params.fromName} <${process.env.PLATFORM_SENDER_EMAIL || process.env.SMTP_FROM || "billing@invoicerecovery.local"}>`, to: [params.to], reply_to: params.replyTo || undefined, subject: params.subject, text: params.text }),
-      });
-      if (!response.ok) return { deliveryMode: "RESEND", status: "FAILED", error: `Email provider rejected the message (${response.status})` };
-      return { deliveryMode: "RESEND", status: "SENT" };
-    } catch { return { deliveryMode: "RESEND", status: "FAILED", error: "Email provider request failed" }; }
-  }
-  if (!isSmtpConfigured()) {
-    return {
-      deliveryMode: "LOCAL_OUTBOX",
-      status: "FAILED",
-      error: "No email provider is configured. Configure Resend or SMTP before sending.",
-    };
-  }
+}): Promise<{
+  deliveryMode: EmailProviderMode;
+  status: "SENT" | "FAILED";
+  providerMessageId?: string;
+  error?: string;
+}> {
+  return dispatchViaProvider({
+    to: params.to,
+    orgName: params.fromName,
+    replyTo: params.replyTo,
+    subject: params.subject,
+    text: params.text,
+  });
+}
 
-  try {
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: Number(process.env.SMTP_PORT || 587) === 465,
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-    });
-
-    await transporter.sendMail({
-      from: `"${params.fromName} (on behalf of ${params.fromName})" <${process.env.PLATFORM_SENDER_EMAIL || process.env.SMTP_FROM || params.fromEmail}>`,
-      to: params.to,
-      replyTo: params.replyTo || undefined,
-      subject: params.subject,
-      text: params.text,
-    });
-
-    return { deliveryMode: "SMTP", status: "SENT" };
-  } catch (err) {
-    return {
-      deliveryMode: "SMTP",
-      status: "FAILED",
-      error: err instanceof Error ? err.message : "SMTP dispatch failed",
-    };
-  }
+export function isEmailProviderConfigured(): boolean {
+  return detectEmailProvider() !== "LOCAL_OUTBOX";
 }
 
 export async function sendEmail(params: {
@@ -301,6 +275,29 @@ export async function runRemindersForOrganization(
     return { processed: 0, sent: 0, failed: 0, skipped: 0 };
   }
 
+  let effectivePlanTier = org.planTier;
+  if (org.subscriptionStatus === "TRIALING") {
+    if (!org.trialEndsAt || org.trialEndsAt <= now) {
+      const expired = await prisma.organization.updateMany({
+        where: {
+          id: org.id,
+          subscriptionStatus: "TRIALING",
+          OR: [{ trialEndsAt: null }, { trialEndsAt: { lte: now } }],
+        },
+        data: { planTier: "FREE", subscriptionStatus: "EXPIRED", currentPeriodEnd: null },
+      });
+      if (expired.count) {
+        effectivePlanTier = "FREE";
+      } else {
+        effectivePlanTier = (await prisma.organization.findUniqueOrThrow({ where: { id: org.id } })).planTier;
+      }
+    }
+  }
+
+  if (!getPlanDefinition(effectivePlanTier).limits.automatedReminders) {
+    return { processed: 0, sent: 0, failed: 0, skipped: 0, planRestricted: true };
+  }
+
   if (!org.automationEnabled) {
     return {
       processed: 0,
@@ -380,6 +377,10 @@ export async function runRemindersForOrganization(
         dueDate: invoice.dueDate.toISOString().slice(0, 10),
         portalLink: `${appUrl}/portal/${invoice.portalToken}`,
         organizationName: org.name,
+        businessSignature: org.businessSignature || org.name,
+        remainingBalance: formatMoney(balance, invoice.currency),
+        currency: invoice.currency,
+        daysOverdue: String(Math.max(0, diffDaysUtc(now, invoice.dueDate))),
       };
 
       const subject = renderReminderTemplate(rule.subjectTemplate, ctx);
@@ -400,6 +401,58 @@ export async function runRemindersForOrganization(
         whatsappFailed = !wa.ok;
       }
       const doEmail = wantsEmail || (wantsWhatsApp && whatsappFailed && org.whatsappFallbackToEmail);
+      let emailLogId: string | null = null;
+      if (doEmail) {
+        const existingLog = await prisma.reminderLog.findUnique({
+          where: { idempotencyKey },
+          select: { id: true },
+        });
+        if (existingLog) {
+          const claim = await prisma.reminderLog.updateMany({
+            where: { id: existingLog.id, status: "FAILED" },
+            data: {
+              status: "QUEUED",
+              errorMessage: null,
+              sentAt: now,
+            },
+          });
+          if (claim.count === 0) {
+            skipped += 1;
+            continue;
+          }
+          emailLogId = existingLog.id;
+        } else {
+          try {
+            const claimedLog = await prisma.reminderLog.create({
+              data: {
+                organizationId: org.id,
+                invoiceId: invoice.id,
+                ruleId: rule.id,
+                idempotencyKey,
+                recipientEmail: invoice.client.email,
+                subject,
+                body,
+                deliveryMode: "LOCAL_OUTBOX",
+                status: "QUEUED",
+                sentAt: now,
+              },
+              select: { id: true },
+            });
+            emailLogId = claimedLog.id;
+          } catch (error) {
+            if (
+              error &&
+              typeof error === "object" &&
+              "code" in error &&
+              error.code === "P2002"
+            ) {
+              skipped += 1;
+              continue;
+            }
+            throw error;
+          }
+        }
+      }
       const dispatch = doEmail ? await dispatchEmail({
         to: invoice.client.email,
         fromName,
@@ -409,23 +462,13 @@ export async function runRemindersForOrganization(
         text: body,
       }) : { deliveryMode: "LOCAL_OUTBOX" as const, status: whatsappOk ? "SENT" as const : "FAILED" as const, error: wantsWhatsApp ? "WhatsApp reminder could not be delivered." : "No eligible communication channel." };
 
-      if (doEmail) await prisma.reminderLog.upsert({
-        where: { idempotencyKey },
-        update: {
+      if (emailLogId) await prisma.reminderLog.update({
+        where: { id: emailLogId },
+        data: {
           status: dispatch.status,
-          errorMessage: dispatch.error ?? null,
-          sentAt: now,
-        },
-        create: {
-          organizationId: org.id,
-          invoiceId: invoice.id,
-          ruleId: rule.id,
-          idempotencyKey,
-          recipientEmail: invoice.client.email,
-          subject,
-          body,
           deliveryMode: dispatch.deliveryMode,
-          status: dispatch.status,
+          providerMessageId:
+            "providerMessageId" in dispatch ? dispatch.providerMessageId ?? null : null,
           errorMessage: dispatch.error ?? null,
           sentAt: now,
         },
@@ -529,6 +572,7 @@ export async function sendManualInvoiceReminder(params: {
       subject,
       body,
       deliveryMode: dispatch.deliveryMode,
+      providerMessageId: dispatch.providerMessageId ?? null,
       status: dispatch.status,
       errorMessage: dispatch.error ?? null,
     },

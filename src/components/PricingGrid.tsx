@@ -39,6 +39,11 @@ export function PricingGrid({ plans }: { plans: PlanDefinition[] }) {
                   Recommended for agencies
                 </span>
               )}
+              <p className="mt-2 text-xs font-medium text-indigo-700">
+                {plan.tier === "FREE"
+                  ? "Free forever · no trial expiry"
+                  : "7-day free trial · no automatic charge"}
+              </p>
               <p className="mt-2 text-sm text-slate-600">{plan.tagline}</p>
               <ul className="mt-5 space-y-2.5">
                 {plan.features.map((feat) => (
@@ -65,8 +70,8 @@ export function PricingGrid({ plans }: { plans: PlanDefinition[] }) {
               }`}
             >
               {plan.tier === "FREE"
-                ? "Start free workspace"
-                : `Get started with ${plan.name}`}
+                ? "Start permanent Free plan"
+                : `Start 7-day ${plan.name} trial`}
             </Link>
           </div>
         );

@@ -11,6 +11,11 @@ export function checkRateLimit(
   windowMs = 60_000
 ): { allowed: boolean; retryAfterSeconds: number } {
   const now = Date.now();
+  if (buckets.size > 5_000) {
+    for (const [k, v] of buckets) {
+      if (v.resetAt <= now) buckets.delete(k);
+    }
+  }
   const existing = buckets.get(key);
 
   if (!existing || existing.resetAt <= now) {

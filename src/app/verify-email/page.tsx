@@ -7,11 +7,22 @@ import { useSearchParams } from "next/navigation";
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
+  const pending = searchParams.get("pending") === "1";
   const [status, setStatus] = useState<"loading" | "ok" | "error">(
-    token ? "loading" : "error"
+    token
+      ? "loading"
+      : pending && searchParams.get("delivery") !== "failed"
+        ? "ok"
+        : "error"
   );
   const [message, setMessage] = useState(
-    token ? "Verifying your email..." : "Missing verification token."
+    token
+      ? "Verifying your email..."
+      : pending
+        ? searchParams.get("delivery") === "failed"
+          ? "We could not send the verification email. Configure a mail provider, then resend it from your profile."
+          : "Check your inbox for the verification link."
+        : "Missing verification token."
   );
 
   useEffect(() => {

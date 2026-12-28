@@ -44,8 +44,8 @@ const DEFAULT_PLANS: Record<PlanTier, PlanDefinition> = {
     features: [
       "Up to 10 active invoices & 10 customers",
       "1 user seat",
-      "Basic AR dashboard & manual reminders",
-      "Shareable client response portal",
+      "Basic AR dashboard and summary reports",
+      "Manual reminders and client response portal",
     ],
   },
   STARTER: {
@@ -92,7 +92,7 @@ const DEFAULT_PLANS: Record<PlanTier, PlanDefinition> = {
       customSenderIdentity: true,
     },
     features: [
-      "Up to 300 active invoices & 5 team members",
+      "Up to 300 active invoices and customers · 5 seats",
       "6-step CSV import & email activity tracking",
       "15 reminder rules & custom sender identity",
       "Advanced AR ageing & PDF reports",
@@ -103,7 +103,7 @@ const DEFAULT_PLANS: Record<PlanTier, PlanDefinition> = {
     name: "Team",
     monthlyPriceUsd: 99,
     annualPriceUsd: 948,
-    tagline: "For B2B service teams needing granular permissions and scale",
+    tagline: "For B2B service teams needing granular permissions and higher volume",
     limits: {
       maxActiveInvoices: 10000,
       maxCustomers: 10000,
@@ -117,34 +117,19 @@ const DEFAULT_PLANS: Record<PlanTier, PlanDefinition> = {
       customSenderIdentity: true,
     },
     features: [
-      "Up to 10,000 active invoices & 25 team members",
+      "Up to 10,000 active invoices and customers · 25 seats",
       "Advanced 5-tier team permissions",
-      "50 reminder rules & priority support",
-      "Full integrations & cron automation",
+      "50 reminder rules",
+      "Advanced AR reports and CSV import/export",
     ],
   },
 };
 
-function loadConfiguredPlans(): Record<PlanTier, PlanDefinition> {
-  const raw = process.env.PLAN_CONFIG_JSON;
-  if (!raw) return DEFAULT_PLANS;
-  try {
-    const parsed = JSON.parse(raw) as Partial<Record<PlanTier, Partial<PlanDefinition>>>;
-    return {
-      FREE: { ...DEFAULT_PLANS.FREE, ...parsed.FREE, limits: { ...DEFAULT_PLANS.FREE.limits, ...parsed.FREE?.limits } },
-      STARTER: { ...DEFAULT_PLANS.STARTER, ...parsed.STARTER, limits: { ...DEFAULT_PLANS.STARTER.limits, ...parsed.STARTER?.limits } },
-      GROWTH: { ...DEFAULT_PLANS.GROWTH, ...parsed.GROWTH, limits: { ...DEFAULT_PLANS.GROWTH.limits, ...parsed.GROWTH?.limits } },
-      TEAM: { ...DEFAULT_PLANS.TEAM, ...parsed.TEAM, limits: { ...DEFAULT_PLANS.TEAM.limits, ...parsed.TEAM?.limits } },
-    };
-  } catch {
-    return DEFAULT_PLANS;
-  }
-}
+export const PLANS: Record<PlanTier, PlanDefinition> = DEFAULT_PLANS;
 
-export const PLANS: Record<PlanTier, PlanDefinition> = loadConfiguredPlans();
+export const PAID_TRIAL_DAYS = 7;
 
 export function normalizePlanTier(tier: string): PlanTier {
-  if (tier === "SCALE") return "TEAM";
   if (tier === "FREE" || tier === "STARTER" || tier === "GROWTH" || tier === "TEAM") {
     return tier;
   }

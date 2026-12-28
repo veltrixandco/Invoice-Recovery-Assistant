@@ -6,12 +6,16 @@ import { formatMoney } from "@/lib/currencies";
 import { hasPermission, invoiceAccessWhere } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { jsonError } from "@/lib/api-utils";
+import { getPlanDefinition } from "@/lib/plans";
 
 export async function GET() {
   const ctx = await getSessionContext();
   if (!ctx) return jsonError("Unauthorized", 401);
   if (!hasPermission(ctx.role, "reports:export")) {
     return jsonError("Permission denied: cannot export reports", 403);
+  }
+  if (!getPlanDefinition(ctx.organization.planTier).limits.advancedReports) {
+    return jsonError("PDF reports are available on the Growth and Team plans", 403);
   }
 
   const invWhere = invoiceAccessWhere(ctx.organization.id, ctx.user.id, ctx.role);

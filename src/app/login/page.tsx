@@ -137,6 +137,15 @@ export default function LoginPage() {
             Create one free
           </Link>
         </p>
+        <p className="mt-3 text-center text-[11px] text-slate-500">
+          <Link href="/privacy" className="hover:underline">Privacy</Link>
+          {" · "}
+          <Link href="/terms" className="hover:underline">Terms</Link>
+          {" · "}
+          <Link href="/cookies" className="hover:underline">Cookies</Link>
+          {" · "}
+          <Link href="/refunds" className="hover:underline">Refunds</Link>
+        </p>
       </div>
     </div>
   );

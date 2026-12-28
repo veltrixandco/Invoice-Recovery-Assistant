@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog } from "@/lib/audit";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { detectEmailProvider, dispatchViaProvider } from "@/lib/email-provider";
 import { handleApiError } from "@/lib/api-utils";
 
 const schema = z.object({
@@ -43,19 +44,29 @@ export async function POST(request: Request) {
         targetId: user.id,
       });
 
-      // Return resetLink in dev/self-hosted mode when SMTP is not configured
+      // Never disclose a reset token through the API in production.
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-      const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
+      const delivery = await dispatchViaProvider({
+        to: user.email,
+        orgName: "Invoice Recovery Assistant",
+        subject: "Reset your Invoice Recovery Assistant password",
+        text: `Use this link to reset your password. It expires in one hour:\n${appUrl}/reset-password?token=${token}\n\nIf you did not request a password reset, you can ignore this email.`,
+      });
+      if (delivery.status === "FAILED") {
+        console.error("Password reset email delivery failed", delivery.error);
+      }
       return NextResponse.json({
         ok: true,
-        message: "If an account exists for that email, a reset link has been generated.",
-        ...(!smtpConfigured ? { devResetUrl: `${appUrl}/reset-password?token=${token}` } : {}),
+        message: "If an account exists and email delivery is configured, a password reset link will be sent.",
+        ...(process.env.NODE_ENV !== "production" && detectEmailProvider() === "LOCAL_OUTBOX"
+          ? { devResetUrl: `${appUrl}/reset-password?token=${token}` }
+          : {}),
       });
     }
 
     return NextResponse.json({
       ok: true,
-      message: "If an account exists for that email, a reset link has been generated.",
+      message: "If an account exists and email delivery is configured, a password reset link will be sent.",
     });
   } catch (err) {
     return handleApiError(err);

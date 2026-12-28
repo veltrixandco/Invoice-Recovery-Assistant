@@ -306,6 +306,16 @@ export async function DELETE(
   });
   if (!existing) return jsonError("Client not found", 404);
 
+  const invoiceCount = await prisma.invoice.count({
+    where: { clientId: existing.id, organizationId: ctx.organization.id },
+  });
+  if (invoiceCount > 0) {
+    return jsonError(
+      `Cannot delete a customer with ${invoiceCount} linked invoice(s). Archive the customer instead to preserve invoice, payment, and audit history.`,
+      409
+    );
+  }
+
   await prisma.client.delete({ where: { id: existing.id } });
   return NextResponse.json({ ok: true });
 }

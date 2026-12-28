@@ -37,10 +37,10 @@ export async function PATCH(request: Request) {
       (data.senderEmail !== undefined || data.senderName !== undefined) &&
       !plan.limits.customSenderIdentity
     ) {
-      // Allow updating org name/currency, but gate custom sender email on Growth/Scale
+      // Allow updating org name/currency, but gate custom sender email on Growth/Team
       if (data.senderEmail && data.senderEmail.length > 0) {
         return jsonError(
-          "Custom sender email requires the Growth or Scale plan",
+          "Custom sender email requires the Growth or Team plan",
           403
         );
       }
@@ -62,6 +62,27 @@ export async function PATCH(request: Request) {
           ? { replyToEmail: data.replyToEmail || null }
           : {}),
         ...(data.businessSignature !== undefined ? { businessSignature: data.businessSignature || null } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        website: true,
+        businessType: true,
+        country: true,
+        address: true,
+        billingEmail: true,
+        logoUrl: true,
+        phone: true,
+        baseCurrency: true,
+        timezone: true,
+        defaultPaymentTermsDays: true,
+        preferredReminderLang: true,
+        businessSignature: true,
+        senderName: true,
+        senderEmail: true,
+        replyToEmail: true,
+        updatedAt: true,
       },
     });
 

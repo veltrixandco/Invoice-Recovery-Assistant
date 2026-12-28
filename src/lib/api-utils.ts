@@ -17,7 +17,13 @@ export function handleApiError(err: unknown) {
     );
   }
   if (err instanceof Error) {
-    return jsonError(err.message, 500);
+    console.error("Unhandled API error", err);
+    return jsonError(
+      process.env.NODE_ENV === "production"
+        ? "An unexpected server error occurred"
+        : err.message,
+      500
+    );
   }
   return jsonError("Internal server error", 500);
 }

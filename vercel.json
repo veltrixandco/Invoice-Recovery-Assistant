@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/billing/trial-lifecycle",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/reminders/run",
+      "schedule": "0 10 * * *"
+    }
+  ]
+}

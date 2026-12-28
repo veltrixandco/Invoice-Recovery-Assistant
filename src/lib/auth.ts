@@ -2,14 +2,24 @@ import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
+import { getPlanDefinition } from "./plans";
 
 export const SESSION_COOKIE_NAME = "ira_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 function getAuthSecret(): Uint8Array {
-  const secret =
-    process.env.AUTH_SECRET ||
-    "dev-invoice-recovery-secret-change-in-production-32chars";
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("AUTH_SECRET must be configured in production");
+    }
+    return new TextEncoder().encode(
+      "dev-invoice-recovery-secret-change-in-production-32chars"
+    );
+  }
+  if (secret.length < 32) {
+    throw new Error("AUTH_SECRET must contain at least 32 characters");
+  }
   return new TextEncoder().encode(secret);
 }
 
@@ -120,6 +130,7 @@ export async function getSessionContext() {
           timezone: true,
           mfaEnabled: true,
           isPlatformAdmin: true,
+          trialUsedAt: true,
           sessionVersion: true,
           createdAt: true,
         },
@@ -136,9 +147,63 @@ export async function getSessionContext() {
     return null;
   }
 
+  let organization = membership.organization;
+  const now = new Date();
+  if (
+    organization.subscriptionStatus === "TRIALING" &&
+    organization.planTier !== "FREE" &&
+    (!organization.trialEndsAt || organization.trialEndsAt <= now)
+  ) {
+    const expired = await prisma.organization.updateMany({
+      where: {
+        id: organization.id,
+        subscriptionStatus: "TRIALING",
+        OR: [{ trialEndsAt: null }, { trialEndsAt: { lte: now } }],
+      },
+      data: {
+        planTier: "FREE",
+        subscriptionStatus: "EXPIRED",
+        currentPeriodEnd: null,
+      },
+    });
+    organization = expired.count
+      ? { ...organization, planTier: "FREE", subscriptionStatus: "EXPIRED", currentPeriodEnd: null }
+      : await prisma.organization.findUniqueOrThrow({ where: { id: organization.id } });
+  }
+
+  if (
+    organization.cancelAtPeriodEnd &&
+    organization.currentPeriodEnd &&
+    organization.currentPeriodEnd <= now
+  ) {
+    const canceled = await prisma.organization.updateMany({
+      where: {
+        id: organization.id,
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: { lte: now },
+      },
+      data: {
+        planTier: "FREE",
+        subscriptionStatus: "CANCELED",
+        cancelAtPeriodEnd: false,
+        currentPeriodEnd: null,
+      },
+    });
+    organization = canceled.count
+      ? { ...organization, planTier: "FREE", subscriptionStatus: "CANCELED", cancelAtPeriodEnd: false, currentPeriodEnd: null }
+      : await prisma.organization.findUniqueOrThrow({ where: { id: organization.id } });
+  }
+
+  if (
+    membership.role !== "OWNER" &&
+    getPlanDefinition(organization.planTier).limits.maxTeamMembers <= 1
+  ) {
+    return null;
+  }
+
   return {
     user: membership.user,
-    organization: membership.organization,
+    organization,
     role: membership.role,
   };
 }

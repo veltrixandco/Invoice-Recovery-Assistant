@@ -24,7 +24,7 @@ export async function GET() {
   const plan = getPlanDefinition(ctx.organization.planTier);
   if (!plan.limits.csvExport) {
     return jsonError(
-      "CSV export is available on the Growth and Scale plans",
+      "CSV export is available on Starter, Growth, and Team plans",
       403
     );
   }

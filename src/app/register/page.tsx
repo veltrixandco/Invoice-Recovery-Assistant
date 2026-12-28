@@ -36,6 +36,7 @@ function RegisterForm() {
           password,
           organizationName,
           baseCurrency,
+          planTier: isPaidPlan ? requestedPlan : "FREE",
         }),
       });
       const data = await res.json();
@@ -43,8 +44,8 @@ function RegisterForm() {
         setError(data.error || "Registration failed");
         return;
       }
-      if (isPaidPlan) {
-        router.push(`/settings?upgrade=${requestedPlan}`);
+      if (data.emailVerificationDelivery === "FAILED") {
+        router.push("/verify-email?pending=1&delivery=failed");
       } else {
         router.push("/onboarding");
       }
@@ -70,8 +71,8 @@ function RegisterForm() {
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             {isPaidPlan
-              ? `Selected plan: ${requestedPlan}. You will complete plan activation right after workspace creation.`
-              : "Includes multi-currency AR tracking and 6 starter reminder rules."}
+              ? `You’re starting a 7-day ${requestedPlan} trial. No payment method is needed and you won’t be charged automatically. After the trial, your workspace moves to the permanent Free plan unless you choose paid checkout.`
+              : "The Free plan is permanent and does not expire. Includes multi-currency AR tracking and 3 reminder rules."}
           </p>
         </div>
 
@@ -174,6 +175,13 @@ function RegisterForm() {
           >
             Sign in
           </Link>
+        </p>
+        <p className="mt-3 text-center text-[11px] text-slate-500">
+          By creating an account, you agree to our{" "}
+          <Link href="/terms" className="underline hover:text-slate-800">Terms</Link>,{" "}
+          <Link href="/privacy" className="underline hover:text-slate-800">Privacy Policy</Link>,{" "}
+          <Link href="/cookies" className="underline hover:text-slate-800">Cookies</Link>, and{" "}
+          <Link href="/refunds" className="underline hover:text-slate-800">Refund Policy</Link>.
         </p>
       </div>
     </div>

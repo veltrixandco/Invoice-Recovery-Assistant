@@ -21,8 +21,16 @@ interface BillingData {
   };
   billingInterval: "MONTHLY" | "ANNUAL";
   subscriptionStatus: string;
+  trialStartedAt: string | null;
+  trialEndsAt: string | null;
+  trialRemainingDays: number;
+  trialEligible: boolean;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: string | null;
   activeProvider: string;
   stripeConfigured: boolean;
+  hasStripeSubscription: boolean;
+  annualBillingAvailable: boolean;
   usage: {
     activeInvoices: number;
     customers: number;
@@ -82,7 +90,11 @@ export default function SettingsPage() {
       fetch("/api/billing"),
       fetch("/api/team"),
     ]);
-    if (bRes.ok) setBilling(await bRes.json());
+    if (bRes.ok) {
+      const nextBilling = await bRes.json();
+      setBilling(nextBilling);
+      setBillingInterval(nextBilling.billingInterval);
+    }
     if (tRes.ok) setMembers((await tRes.json()).members);
   }, []);
 
@@ -91,7 +103,11 @@ export default function SettingsPage() {
     Promise.all([fetch("/api/billing"), fetch("/api/team")])
       .then(async ([bRes, tRes]) => {
         if (!active) return;
-        if (bRes.ok) setBilling(await bRes.json());
+        if (bRes.ok) {
+          const nextBilling = await bRes.json();
+          setBilling(nextBilling);
+          setBillingInterval(nextBilling.billingInterval);
+        }
         if (tRes.ok) setMembers((await tRes.json()).members);
       });
     return () => {
@@ -139,7 +155,10 @@ export default function SettingsPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        action: "SWITCH",
+        action:
+          tier !== "FREE" && billing?.currentPlan.tier === "FREE" && billing.trialEligible
+            ? "START_TRIAL"
+            : "SWITCH",
         planTier: tier,
         billingInterval,
       }),
@@ -151,6 +170,26 @@ export default function SettingsPage() {
     }
     if (data.mode === "STRIPE_CHECKOUT" && data.checkoutUrl) {
       window.location.assign(data.checkoutUrl);
+      return;
+    }
+    if (data.mode === "TRIAL_STARTED") {
+      setBillingMessage(`${tier} trial started. It ends in 7 days; no payment was taken and no automatic charge is scheduled.`);
+      await loadSettingsData();
+      return;
+    }
+    if (data.mode === "STRIPE_SUBSCRIPTION_UPDATED") {
+      setBillingMessage(`Plan changed to ${tier}. The billing provider applies the new price from your next billing period; no prorated charge was made today.`);
+      await loadSettingsData();
+      return;
+    }
+    if (data.mode === "CANCEL_SCHEDULED") {
+      setBillingMessage("Cancellation scheduled. Your current plan stays active until the end of the paid period and will not renew.");
+      await loadSettingsData();
+      return;
+    }
+    if (data.mode === "FREE_PLAN") {
+      setBillingMessage("Your workspace is now on the permanent Free plan.");
+      await loadSettingsData();
       return;
     }
     setBillingMessage(`Subscription updated to ${tier} (${billingInterval}).`);
@@ -165,8 +204,14 @@ export default function SettingsPage() {
       body: JSON.stringify({ action: "CANCEL" }),
     });
     if (res.ok) {
-      setBillingMessage("Subscription canceled and reverted to Free plan.");
+      const data = await res.json();
+      setBillingMessage(data.mode === "CANCEL_SCHEDULED"
+        ? "Cancellation scheduled. Your current plan remains available until the end of the paid period; it will not renew."
+        : "Trial canceled. Your workspace is now on the permanent Free plan.");
       await loadSettingsData();
+    } else {
+      const data = await res.json();
+      setBillingMessage(data.error || "Cancellation failed.");
     }
   }
 
@@ -333,8 +378,10 @@ export default function SettingsPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={!billing.annualBillingAvailable}
                     onClick={() => setBillingInterval("ANNUAL")}
-                    className={`px-3 py-1 ${
+                    title={!billing.annualBillingAvailable ? "Annual billing is unavailable until annual Stripe prices are configured." : undefined}
+                    className={`px-3 py-1 disabled:cursor-not-allowed disabled:opacity-50 ${
                       billingInterval === "ANNUAL"
                         ? "bg-slate-900 text-white"
                         : "bg-white text-slate-700"
@@ -354,6 +401,26 @@ export default function SettingsPage() {
                 {billingMessage}
               </div>
             )}
+
+            {billing.subscriptionStatus === "TRIALING" && billing.trialEndsAt && (
+              <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950">
+                <div className="font-semibold">You’re trying {billing.currentPlan.name}.</div>
+                <div className="mt-1">
+                  Trial started {new Date(billing.trialStartedAt || billing.trialEndsAt).toLocaleDateString()} · ends {new Date(billing.trialEndsAt).toLocaleDateString()} · {billing.trialRemainingDays} day{billing.trialRemainingDays === 1 ? "" : "s"} remaining.
+                </div>
+                <div className="mt-1">No automatic charge. At expiry this workspace moves to Free unless you confirm paid checkout.</div>
+              </div>
+            )}
+
+            {billing.cancelAtPeriodEnd && billing.currentPeriodEnd && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                This subscription is set to end on {new Date(billing.currentPeriodEnd).toLocaleDateString()}. It will not renew.
+              </div>
+            )}
+
+            <p className="text-xs text-slate-600">
+              Billing starts only when you confirm the selected plan and amount in Stripe checkout. The trial itself never charges. After purchase, cancel in Billing before the next renewal to stop future charges. Existing paid plan changes take effect now; the new recurring price begins next billing period with no prorated charge today.
+            </p>
 
             {/* Usage Meters */}
             <div className="grid gap-4 sm:grid-cols-3 text-xs">
@@ -384,6 +451,8 @@ export default function SettingsPage() {
             <div className="grid gap-4 lg:grid-cols-4">
               {billing.plans.map((plan) => {
                 const isCurrent = plan.tier === billing.currentPlan.tier;
+                const canStartPlanTrial = plan.tier !== "FREE" && billing.currentPlan.tier === "FREE" && billing.trialEligible;
+                const paidPlanUnavailable = plan.tier !== "FREE" && !canStartPlanTrial && !billing.stripeConfigured;
                 const price =
                   billingInterval === "ANNUAL"
                     ? `${plan.annualPriceUsd}/yr`
@@ -422,7 +491,8 @@ export default function SettingsPage() {
                       </ul>
                     </div>
                     <button
-                      disabled={isCurrent}
+                      disabled={isCurrent || paidPlanUnavailable}
+                      title={paidPlanUnavailable ? "Paid checkout is unavailable until Stripe plan prices are configured." : undefined}
                       onClick={() => handlePlanChange(plan.tier)}
                       className={`mt-4 w-full rounded-lg py-2 text-xs font-medium ${
                         isCurrent
@@ -430,7 +500,17 @@ export default function SettingsPage() {
                           : "bg-indigo-600 text-white hover:bg-indigo-700"
                       }`}
                     >
-                      {isCurrent ? "Current Plan" : `Switch to ${plan.name}`}
+                      {isCurrent
+                        ? "Current Plan"
+                        : canStartPlanTrial
+                          ? `Start 7-day ${plan.name} trial`
+                          : paidPlanUnavailable
+                            ? "Paid checkout unavailable"
+                          : plan.tier === "FREE"
+                            ? "Switch to permanent Free"
+                            : billing.hasStripeSubscription
+                              ? `Change to ${plan.name}`
+                              : `Continue to ${plan.name} checkout`}
                     </button>
                   </div>
                 );
@@ -441,9 +521,10 @@ export default function SettingsPage() {
               <div className="flex justify-end">
                 <button
                   onClick={handleCancelSubscription}
+                  disabled={billing.cancelAtPeriodEnd}
                   className="text-xs font-medium text-rose-600 hover:underline"
                 >
-                  Cancel subscription
+                  {billing.cancelAtPeriodEnd ? "Cancellation scheduled" : billing.subscriptionStatus === "TRIALING" ? "Cancel trial and use Free" : "Cancel subscription"}
                 </button>
               </div>
             )}

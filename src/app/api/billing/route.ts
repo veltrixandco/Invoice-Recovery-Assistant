@@ -43,15 +43,30 @@ export async function GET() {
 
   const currentPlan = getPlanDefinition(ctx.organization.planTier);
   const activeProvider = detectActiveBillingProvider();
+  const trialEndsAt = ctx.organization.trialEndsAt;
+  const trialRemainingDays =
+    ctx.organization.subscriptionStatus === "TRIALING" && trialEndsAt
+      ? Math.max(0, Math.ceil((trialEndsAt.getTime() - Date.now()) / 86_400_000))
+      : 0;
 
   return NextResponse.json({
     currentPlan,
     billingInterval: ctx.organization.billingInterval,
     subscriptionStatus: ctx.organization.subscriptionStatus,
+    cancelAtPeriodEnd: ctx.organization.cancelAtPeriodEnd,
+    trialStartedAt: ctx.organization.trialStartedAt,
     trialEndsAt: ctx.organization.trialEndsAt,
+    trialRemainingDays,
+    trialEligible: !ctx.user.trialUsedAt,
     currentPeriodEnd: ctx.organization.currentPeriodEnd,
     activeProvider,
     stripeConfigured: activeProvider === "STRIPE",
+    hasStripeSubscription: Boolean(ctx.organization.stripeSubscriptionId),
+    annualBillingAvailable: activeProvider === "STRIPE" && Boolean(
+      process.env.STRIPE_PRICE_STARTER_ANNUAL &&
+      process.env.STRIPE_PRICE_GROWTH_ANNUAL &&
+      process.env.STRIPE_PRICE_TEAM_ANNUAL
+    ),
     usage: {
       activeInvoices: activeInvoicesCount,
       customers: customersCount,

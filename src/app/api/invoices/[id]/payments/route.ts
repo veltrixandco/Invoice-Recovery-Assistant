@@ -49,6 +49,11 @@ export async function POST(
     const body = await request.json();
     const data = paymentSchema.parse(body);
 
+    const paidAt = data.paidAt ? new Date(data.paidAt) : new Date();
+    if (Number.isNaN(paidAt.getTime())) {
+      return jsonError("Invalid payment date", 400);
+    }
+
     if (
       (data.entryType === "REVERSAL" ||
         data.entryType === "REFUND" ||
@@ -68,37 +73,94 @@ export async function POST(
       signedAmountCents = -Math.abs(data.amountCents);
     }
 
-    const newPaidCents = Math.max(0, invoice.paidCents + signedAmountCents);
-    const isPaidInFull = newPaidCents >= invoice.totalCents;
-    const overpaidCents = Math.max(0, newPaidCents - invoice.totalCents);
-
-    const nextStatus = isPaidInFull
-      ? "PAID"
-      : newPaidCents > 0
-      ? computeEffectiveStatus({
-          totalCents: invoice.totalCents,
-          paidCents: newPaidCents,
-          dueDate: invoice.dueDate,
-          status: "PARTIALLY_PAID",
-        })
-      : computeEffectiveStatus({
-          totalCents: invoice.totalCents,
-          paidCents: 0,
-          dueDate: invoice.dueDate,
-          status: "OPEN",
-        });
-
     const result = await prisma.$transaction(async (tx) => {
+      const currentInvoice = await tx.invoice.findFirst({
+        where: { id: invoice.id, organizationId: ctx.organization.id },
+      });
+      if (!currentInvoice) {
+        return { error: jsonError("Invoice not found", 404) } as const;
+      }
+      if (currentInvoice.status === "VOID") {
+        return {
+          error: jsonError("Cannot record payment on a VOID invoice", 400),
+        } as const;
+      }
+
+      if (data.entryType === "PAYMENT") {
+        const normalizedRef = data.reference?.trim() || null;
+        if (normalizedRef) {
+          const duplicateByRef = await tx.paymentRecord.findFirst({
+            where: {
+              organizationId: ctx.organization.id,
+              invoiceId: currentInvoice.id,
+              entryType: "PAYMENT",
+              amountCents: signedAmountCents,
+              reference: normalizedRef,
+            },
+            select: { id: true },
+          });
+          if (duplicateByRef) {
+            return {
+              error: jsonError(
+                `Duplicate payment detected with reference "${normalizedRef}" for the same amount.`,
+                409
+              ),
+            } as const;
+          }
+        } else {
+          const recentCutoff = new Date(Date.now() - 60_000);
+          const recentDuplicate = await tx.paymentRecord.findFirst({
+            where: {
+              organizationId: ctx.organization.id,
+              invoiceId: currentInvoice.id,
+              entryType: "PAYMENT",
+              amountCents: signedAmountCents,
+              paymentMethod: data.paymentMethod,
+              createdAt: { gte: recentCutoff },
+            },
+            select: { id: true },
+          });
+          if (recentDuplicate) {
+            return {
+              error: jsonError(
+                "An identical payment was just recorded. Wait a moment or add a unique reference number.",
+                409
+              ),
+            } as const;
+          }
+        }
+      }
+
+      const newPaidCents = Math.max(0, currentInvoice.paidCents + signedAmountCents);
+      const isPaidInFull = newPaidCents >= currentInvoice.totalCents;
+      const overpaidCents = Math.max(0, newPaidCents - currentInvoice.totalCents);
+
+      const nextStatus = isPaidInFull
+        ? "PAID"
+        : newPaidCents > 0
+        ? computeEffectiveStatus({
+            totalCents: currentInvoice.totalCents,
+            paidCents: newPaidCents,
+            dueDate: currentInvoice.dueDate,
+            status: "PARTIALLY_PAID",
+          })
+        : computeEffectiveStatus({
+            totalCents: currentInvoice.totalCents,
+            paidCents: 0,
+            dueDate: currentInvoice.dueDate,
+            status: "OPEN",
+          });
+
       const payment = await tx.paymentRecord.create({
         data: {
           organizationId: ctx.organization.id,
-          invoiceId: invoice.id,
+          invoiceId: currentInvoice.id,
           entryType: data.entryType,
           amountCents: signedAmountCents,
-          currency: invoice.currency,
+          currency: currentInvoice.currency,
           paymentMethod: data.paymentMethod,
-          reference: data.reference || null,
-          paidAt: data.paidAt ? new Date(data.paidAt) : new Date(),
+          reference: data.reference?.trim() || null,
+          paidAt,
           notes: data.notes || null,
           attachmentName: data.attachmentName || null,
           attachmentData: data.attachmentData || null,
@@ -106,16 +168,21 @@ export async function POST(
       });
 
       const updatedInvoice = await tx.invoice.update({
-        where: { id: invoice.id },
+        where: { id: currentInvoice.id },
         data: {
           paidCents: newPaidCents,
           status: nextStatus,
-          remindersPaused: isPaidInFull ? true : false,
+          // Always pause reminders when paid in full; preserve existing pause state otherwise.
+          remindersPaused: isPaidInFull ? true : currentInvoice.remindersPaused,
         },
       });
 
-      return { payment, updatedInvoice };
+      return { payment, updatedInvoice, newPaidCents, overpaidCents } as const;
     });
+
+    if ("error" in result) {
+      return result.error;
+    }
 
     await recordAuditLog({
       actorUserId: ctx.user.id,
@@ -126,8 +193,8 @@ export async function POST(
       metadata: {
         paymentId: result.payment.id,
         amountCents: signedAmountCents,
-        newPaidCents,
-        overpaidCents,
+        newPaidCents: result.newPaidCents,
+        overpaidCents: result.overpaidCents,
         notes: data.notes ?? null,
       },
     });
@@ -143,7 +210,7 @@ export async function POST(
     return NextResponse.json(
       {
         payment: result.payment,
-        overpaidCents,
+        overpaidCents: result.overpaidCents,
         invoice: {
           ...result.updatedInvoice,
           effectiveStatus: computeEffectiveStatus(result.updatedInvoice),

@@ -35,7 +35,16 @@ const createInvoiceSchema = z.object({
   status: z.enum(["DRAFT", "OPEN", "SENT"]).default("OPEN"),
   paymentTerms: z.string().trim().max(120).optional().nullable(),
   paymentInstructions: z.string().trim().max(1000).optional().nullable(),
-  paymentLink: z.string().trim().max(300).optional().nullable(),
+  paymentLink: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (val) => !val || /^https?:\/\//i.test(val),
+      "Payment link must start with http:// or https://"
+    )
+    .optional()
+    .nullable(),
   attachmentName: z.string().trim().max(160).optional().nullable(),
   attachmentData: z.string().max(1_500_000).optional().nullable(),
   description: z.string().trim().max(500).optional().nullable(),

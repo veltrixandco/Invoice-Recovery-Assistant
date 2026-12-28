@@ -45,8 +45,8 @@ export async function dispatchViaProvider(params: {
   if (mode === "LOCAL_OUTBOX") {
     return {
       deliveryMode: "LOCAL_OUTBOX",
-      status: "SENT",
-      providerMessageId: `outbox_${crypto.randomBytes(8).toString("hex")}`,
+      status: "FAILED",
+      error: "No email provider is configured. Configure Resend, Postmark, or SMTP before sending.",
     };
   }
 

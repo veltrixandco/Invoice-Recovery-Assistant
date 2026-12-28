@@ -355,6 +355,18 @@ export function AppShell({
         <main className="flex-1 p-4 sm:p-6 lg:p-9 max-w-[1480px] w-full mx-auto">
           {children}
         </main>
+        <footer className="border-t border-[#e5eae5] px-4 sm:px-6 lg:px-9 py-4 text-[11px] text-slate-500">
+          <div className="max-w-[1480px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <span>Invoice Recovery Assistant</span>
+            <div className="flex flex-wrap gap-4">
+              <Link href="/privacy" className="hover:text-slate-800 hover:underline">Privacy</Link>
+              <Link href="/terms" className="hover:text-slate-800 hover:underline">Terms</Link>
+              <Link href="/cookies" className="hover:text-slate-800 hover:underline">Cookies</Link>
+              <Link href="/dpa" className="hover:text-slate-800 hover:underline">DPA</Link>
+              <Link href="/refunds" className="hover:text-slate-800 hover:underline">Refunds</Link>
+            </div>
+          </div>
+        </footer>
       </div>
     </div>
   );

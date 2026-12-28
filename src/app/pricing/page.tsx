@@ -11,8 +11,10 @@ export default function PricingPage() {
           Simple, predictable monthly pricing
         </h1>
         <p className="mt-3 text-slate-600 max-w-2xl">
-          Start free on Starter with a 14-day onboarding trial. Upgrade or
-          downgrade anytime as your receivables volume changes.
+          Free is a permanent plan. Starter, Growth, and Team each include a 7-day
+          trial with no automatic charge. Billing begins only after you confirm a
+          paid checkout. Cancel a paid subscription in Billing before its next
+          renewal to stop future charges.
         </p>
         <PricingGrid plans={plans} />
       </section>

@@ -29,7 +29,16 @@ const updateInvoiceSchema = z.object({
   promisedPaymentDate: z.string().nullable().optional(),
   paymentTerms: z.string().trim().max(120).nullable().optional(),
   paymentInstructions: z.string().trim().max(1000).nullable().optional(),
-  paymentLink: z.string().trim().max(300).nullable().optional(),
+  paymentLink: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (val) => !val || /^https?:\/\//i.test(val),
+      "Payment link must start with http:// or https://"
+    )
+    .nullable()
+    .optional(),
   description: z.string().trim().max(500).nullable().optional(),
 });
 

@@ -20,10 +20,12 @@ export async function POST(request: Request) {
     const secret = process.env.EMAIL_WEBHOOK_SECRET;
     const signature = request.headers.get("x-email-signature");
 
-    if (secret) {
-      if (!signature || !verifyEmailWebhookSignature(rawBody, signature, secret)) {
-        return jsonError("Invalid email webhook signature", 401);
+    if (!secret) {
+      if (process.env.NODE_ENV === "production") {
+        return jsonError("Email webhook secret is not configured", 503);
       }
+    } else if (!signature || !verifyEmailWebhookSignature(rawBody, signature, secret)) {
+      return jsonError("Invalid email webhook signature", 401);
     }
 
     const data = webhookSchema.parse(JSON.parse(rawBody));

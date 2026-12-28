@@ -27,13 +27,9 @@ export async function POST(request: Request) {
     const data = approveSchema.parse(body);
 
     const plan = getPlanDefinition(ctx.organization.planTier);
-    if (
-      data.automationEnabled &&
-      !plan.limits.automatedReminders &&
-      ctx.organization.subscriptionStatus !== "TRIALING"
-    ) {
+    if (data.automationEnabled && !plan.limits.automatedReminders) {
       return jsonError(
-        `Automated reminder workflows require Starter, Growth, or Team plan (or an active trial).`,
+        `Automated reminder workflows require Starter, Growth, or Team plan.`,
         403
       );
     }

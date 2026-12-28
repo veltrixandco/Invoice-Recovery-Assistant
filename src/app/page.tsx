@@ -303,7 +303,9 @@ export default function LandingPage() {
             <Link href="/help" className="hover:underline">Help</Link>
             <Link href="/privacy" className="hover:underline">Privacy</Link>
             <Link href="/terms" className="hover:underline">Terms</Link>
+            <Link href="/cookies" className="hover:underline">Cookies</Link>
             <Link href="/dpa" className="hover:underline">DPA</Link>
+            <Link href="/refunds" className="hover:underline">Refunds</Link>
           </div>
         </div>
       </footer>

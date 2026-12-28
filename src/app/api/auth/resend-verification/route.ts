@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getSessionContext } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { jsonError } from "@/lib/api-utils";
+import { detectEmailProvider, dispatchViaProvider } from "@/lib/email-provider";
 
 export async function POST() {
   const ctx = await getSessionContext();
@@ -19,11 +20,19 @@ export async function POST() {
   });
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
+  const delivery = await dispatchViaProvider({
+    to: ctx.user.email,
+    orgName: ctx.organization.name,
+    replyTo: ctx.organization.replyToEmail,
+    subject: "Verify your Invoice Recovery Assistant account",
+    text: `Hi ${ctx.user.name},\n\nVerify your email address using this link:\n${appUrl}/verify-email?token=${token}\n\nIf you did not request this email, you can ignore it.`,
+  });
 
   return NextResponse.json({
     ok: true,
-    ...(!smtpConfigured
+    deliveryStatus: delivery.status,
+    ...(delivery.error ? { deliveryError: delivery.error } : {}),
+    ...(process.env.NODE_ENV !== "production" && detectEmailProvider() === "LOCAL_OUTBOX"
       ? { devVerifyUrl: `${appUrl}/verify-email?token=${token}` }
       : {}),
   });

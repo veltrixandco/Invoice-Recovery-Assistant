@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 
-export async function seedDefaultReminderRules(organizationId: string) {
+export async function seedDefaultReminderRules(organizationId: string, limit = 6) {
   const existingCount = await prisma.reminderRule.count({
     where: { organizationId },
   });
@@ -85,6 +85,6 @@ export async function seedDefaultReminderRules(organizationId: string) {
         isActive: true,
         sortOrder: 6,
       },
-    ],
+    ].slice(0, limit),
   });
 }
