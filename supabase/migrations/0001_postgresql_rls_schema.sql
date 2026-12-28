@@ -4,37 +4,6 @@
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
--- Helper function: checks if current authenticated user belongs to org_id
-CREATE OR REPLACE FUNCTION public.is_org_member(target_org_id UUID)
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-AS $$
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.organization_members m
-    WHERE m.organization_id = target_org_id
-      AND m.user_id = auth.uid()
-  );
-$$;
-
--- Helper function: checks if current user holds one of the allowed roles in org_id
-CREATE OR REPLACE FUNCTION public.has_org_role(target_org_id UUID, allowed_roles TEXT[])
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-AS $$
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.organization_members m
-    WHERE m.organization_id = target_org_id
-      AND m.user_id = auth.uid()
-      AND m.role = ANY(allowed_roles)
-  );
-$$;
-
 CREATE TABLE public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email TEXT NOT NULL UNIQUE,
@@ -80,6 +49,37 @@ CREATE TABLE public.organization_members (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (organization_id, user_id)
 );
+
+-- Helper function: checks if current authenticated user belongs to org_id
+CREATE OR REPLACE FUNCTION public.is_org_member(target_org_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.organization_members m
+    WHERE m.organization_id = target_org_id
+      AND m.user_id = auth.uid()
+  );
+$$;
+
+-- Helper function: checks if current user holds one of the allowed roles in org_id
+CREATE OR REPLACE FUNCTION public.has_org_role(target_org_id UUID, allowed_roles TEXT[])
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.organization_members m
+    WHERE m.organization_id = target_org_id
+      AND m.user_id = auth.uid()
+      AND m.role = ANY(allowed_roles)
+  );
+$$;
 
 CREATE TABLE public.invitations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
