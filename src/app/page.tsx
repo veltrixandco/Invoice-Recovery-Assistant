@@ -2,7 +2,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   BellRing,
-  CheckCircle2,
   FileCheck2,
   Globe,
   Lock,
@@ -11,6 +10,7 @@ import {
 } from "lucide-react";
 import { PLANS } from "@/lib/plans";
 import { ProductPreview } from "@/components/ProductPreview";
+import { PricingGrid } from "@/components/PricingGrid";
 
 const WORKFLOW_STEPS = [
   {
@@ -227,70 +227,7 @@ export default function LandingPage() {
               Start on Free and upgrade as your receivables volume grows. Plan
               quotas are enforced across both the workspace and API.
             </p>
-            <div className="mt-8 grid gap-6 lg:grid-cols-4">
-              {planList.map((plan) => {
-                const isHighlighted = plan.tier === "GROWTH";
-                return (
-                  <div
-                    key={plan.tier}
-                    className={`rounded-xl bg-white p-6 flex flex-col justify-between ${
-                      isHighlighted
-                        ? "border-2 border-indigo-600 shadow-sm"
-                        : "border border-slate-200"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-lg font-semibold text-slate-900">
-                          {plan.name}
-                        </h3>
-                        <span className="text-2xl font-bold text-slate-900">
-                          ${plan.monthlyPriceUsd}
-                          <span className="text-xs font-normal text-slate-500">
-                            /mo
-                          </span>
-                        </span>
-                      </div>
-                      {isHighlighted && (
-                        <span className="mt-2 inline-block rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
-                          Recommended for agencies
-                        </span>
-                      )}
-                      <p className="mt-2 text-sm text-slate-600">
-                        {plan.tagline}
-                      </p>
-                      <ul className="mt-5 space-y-2.5">
-                        {plan.features.map((feat) => (
-                          <li
-                            key={feat}
-                            className="flex items-start gap-2 text-sm text-slate-700"
-                          >
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                            {feat}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <Link
-                      href={
-                        plan.tier === "FREE"
-                          ? "/register"
-                          : `/register?plan=${plan.tier}`
-                      }
-                      className={`mt-6 block w-full rounded-lg py-2.5 text-center text-sm font-medium transition-colors ${
-                        isHighlighted
-                          ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                          : "border border-slate-300 bg-slate-900 text-white hover:bg-slate-800"
-                      }`}
-                    >
-                      {plan.tier === "FREE"
-                        ? "Start free workspace"
-                        : `Get started with ${plan.name}`}
-                    </Link>
-                  </div>
-                );
-              })}
-            </div>
+            <PricingGrid plans={planList} />
           </div>
         </section>
 
