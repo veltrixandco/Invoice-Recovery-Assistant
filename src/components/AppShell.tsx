@@ -242,7 +242,7 @@ export function AppShell({
   return (
     <div className="min-h-screen flex bg-[#f5f6f2]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block shrink-0">
+      <aside className="hidden lg:block shrink-0 sticky top-0 h-screen overflow-y-auto">
         {sidebarContent(collapsed)}
       </aside>
 
