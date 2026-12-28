@@ -60,6 +60,13 @@ model Organization {
   weekendBehavior         String    @default("SKIP") // SKIP | SEND
   approvalMode            String    @default("AUTO") // AUTO | MANUAL_APPROVAL
   suppressionList         String?
+  whatsappEnabled         Boolean   @default(false)
+  whatsappBusinessAccountId String?
+  whatsappPhoneNumberId   String?
+  whatsappDisplayPhone    String?
+  whatsappAccessToken     String?
+  whatsappFallbackToEmail Boolean   @default(true)
+  whatsappMonthlyLimit    Int       @default(500)
   onboardingCompleted     Boolean   @default(false)
   onboardingStep          Int       @default(1)
   senderName              String?
@@ -87,6 +94,7 @@ model Organization {
   notifications        Notification[]
   importJobs           ImportJob[]
   subscriptionInvoices SubscriptionInvoice[]
+  whatsappLogs         WhatsAppMessageLog[]
 }
 
 model BillingEvent {
@@ -142,14 +150,22 @@ model Client {
   preferredLanguage String   @default("en")
   paymentTermsDays  Int      @default(30)
   timezone          String   @default("UTC")
-  notes             String?
-  status            String   @default("ACTIVE") // ACTIVE | ARCHIVED
-  doNotContact      Boolean  @default(false)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  notes                 String?
+  status                String    @default("ACTIVE") // ACTIVE | ARCHIVED
+  doNotContact          Boolean   @default(false)
+  preferredChannel      String    @default("EMAIL") // EMAIL | WHATSAPP | BOTH
+  whatsappNumber        String?
+  whatsappConsentGiven  Boolean   @default(false)
+  whatsappConsentAt     DateTime?
+  whatsappConsentSource String?
+  whatsappOptedOut      Boolean   @default(false)
+  whatsappOptedOutAt    DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invoices     Invoice[]
+  whatsappLogs WhatsAppMessageLog[]
 
   @@index([organizationId, status])
   @@index([organizationId, email])
@@ -194,6 +210,7 @@ model Invoice {
   payments          PaymentRecord[]
   reminderLogs      ReminderLog[]
   customerResponses CustomerResponse[]
+  whatsappLogs      WhatsAppMessageLog[]
 
   @@unique([organizationId, invoiceNumber])
   @@index([organizationId, status])
@@ -255,23 +272,54 @@ model PaymentRecord {
 }
 
 model ReminderRule {
-  id              String   @id @default(cuid())
-  organizationId  String
-  name            String
-  triggerType     String   // BEFORE_DUE | ON_DUE | AFTER_DUE
-  offsetDays      Int      @default(0)
-  channel         String   @default("EMAIL")
-  subjectTemplate String
-  bodyTemplate    String
-  isActive        Boolean  @default(true)
-  sortOrder       Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                   String   @id @default(cuid())
+  organizationId       String
+  name                 String
+  triggerType          String   // BEFORE_DUE | ON_DUE | AFTER_DUE
+  offsetDays           Int      @default(0)
+  channel              String   @default("EMAIL") // EMAIL | WHATSAPP | BOTH
+  whatsappTemplateName String?
+  whatsappLanguageCode String   @default("en_US")
+  subjectTemplate      String
+  bodyTemplate         String
+  isActive             Boolean  @default(true)
+  sortOrder            Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   reminderLogs ReminderLog[]
+  whatsappLogs WhatsAppMessageLog[]
 
   @@index([organizationId, isActive])
+}
+
+model WhatsAppMessageLog {
+  id                     String   @id @default(cuid())
+  organizationId         String
+  clientId               String?
+  invoiceId              String?
+  ruleId                 String?
+  idempotencyKey         String?  @unique
+  waMessageId            String?  @unique
+  direction              String   @default("OUTBOUND") // OUTBOUND | INBOUND
+  recipientPhone         String
+  templateName           String?
+  body                   String
+  status                 String   @default("QUEUED") // QUEUED | SENT | DELIVERED | READ | FAILED | REJECTED
+  errorMessage           String?
+  estimatedCostCents     Int      @default(0)
+  fallbackEmailTriggered Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  invoice      Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  rule         ReminderRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, invoiceId])
+  @@index([organizationId, clientId])
 }
 
 model ReminderLog {

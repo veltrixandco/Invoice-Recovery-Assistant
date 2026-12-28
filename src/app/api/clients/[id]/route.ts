@@ -22,6 +22,11 @@ const updateClientSchema = z.object({
   timezone: z.string().trim().max(60).optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
   status: z.enum(["ACTIVE", "ARCHIVED"]).optional(),
+  preferredChannel: z.enum(["EMAIL", "WHATSAPP", "BOTH"]).optional(),
+  whatsappNumber: z.string().trim().max(40).nullable().optional(),
+  whatsappConsentGiven: z.boolean().optional(),
+  whatsappConsentSource: z.string().trim().max(200).nullable().optional(),
+  whatsappOptedOut: z.boolean().optional(),
 });
 
 export async function GET(
@@ -40,6 +45,7 @@ export async function GET(
           payments: true,
           reminderLogs: true,
           customerResponses: true,
+          whatsappLogs: { orderBy: { createdAt: "desc" } },
         },
         orderBy: { dueDate: "asc" },
       },
@@ -154,6 +160,11 @@ export async function GET(
         invoiceNumber: inv.invoiceNumber,
       });
     }
+    for (const message of inv.whatsappLogs) timeline.push({
+      id: `wa-${message.id}`, type: message.direction === "INBOUND" ? "WHATSAPP_REPLY" : "WHATSAPP_REMINDER",
+      title: `WhatsApp ${message.direction === "INBOUND" ? "reply" : message.status.toLowerCase()} for ${inv.invoiceNumber}`,
+      detail: message.body, timestamp: message.createdAt.toISOString(), invoiceId: inv.id, invoiceNumber: inv.invoiceNumber,
+    });
   }
 
   timeline.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
@@ -266,6 +277,10 @@ export async function PATCH(
         ...(data.timezone ? { timezone: data.timezone } : {}),
         ...(data.notes !== undefined ? { notes: data.notes || null } : {}),
         ...(data.status ? { status: data.status } : {}),
+        ...(data.preferredChannel ? { preferredChannel: data.preferredChannel } : {}),
+        ...(data.whatsappNumber !== undefined ? { whatsappNumber: data.whatsappNumber || null } : {}),
+        ...(data.whatsappConsentGiven !== undefined ? { whatsappConsentGiven: data.whatsappConsentGiven, whatsappConsentAt: data.whatsappConsentGiven ? new Date() : null, whatsappConsentSource: data.whatsappConsentGiven ? (data.whatsappConsentSource || existing.whatsappConsentSource || "RECORDED_BY_ORGANIZATION") : null } : {}),
+        ...(data.whatsappOptedOut !== undefined ? { whatsappOptedOut: data.whatsappOptedOut, whatsappOptedOutAt: data.whatsappOptedOut ? new Date() : null } : {}),
       },
     });
 

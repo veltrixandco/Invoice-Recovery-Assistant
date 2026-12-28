@@ -73,6 +73,10 @@ interface InvoiceDetail {
     sentAt: string;
     rule: { name: string } | null;
   }>;
+  whatsappLogs: Array<{
+    id: string; recipientPhone: string; body: string; status: string; direction: string;
+    templateName: string | null; createdAt: string; rule: { name: string } | null;
+  }>;
   customerResponses: Array<{
     id: string;
     authorType: string;
@@ -658,12 +662,17 @@ function InvoiceDetailContent() {
             <h2 className="text-base font-semibold text-slate-900 mb-3">
               Reminder Dispatch Log
             </h2>
-            {invoice.reminderLogs.length === 0 ? (
+            {invoice.reminderLogs.length === 0 && invoice.whatsappLogs.length === 0 ? (
               <div className="text-sm text-slate-500 py-4">
                 No reminders have been dispatched for this invoice yet.
               </div>
             ) : (
               <div className="space-y-3">
+                {invoice.whatsappLogs.map(log => <div key={log.id} className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3.5 text-xs">
+                  <div className="flex justify-between gap-2"><strong>WhatsApp {log.direction === "INBOUND" ? "reply" : "reminder"} · {log.status}</strong><span>{new Date(log.createdAt).toLocaleString()}</span></div>
+                  <div className="mt-1 text-slate-600">To/from: {log.recipientPhone} · Template: {log.templateName || "Customer reply"} · Rule: {log.rule?.name || "—"}</div>
+                  <pre className="mt-2 whitespace-pre-wrap font-sans">{log.body}</pre>
+                </div>)}
                 {invoice.reminderLogs.map((log) => (
                   <div
                     key={log.id}

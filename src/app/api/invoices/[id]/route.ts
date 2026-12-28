@@ -54,6 +54,7 @@ export async function GET(
         include: { rule: { select: { name: true } } },
         orderBy: { sentAt: "desc" },
       },
+      whatsappLogs: { include: { rule: { select: { name: true } } }, orderBy: { createdAt: "desc" } },
       customerResponses: { orderBy: { createdAt: "desc" } },
     },
   });

@@ -45,16 +45,16 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-10">
+      <div className="w-full max-w-md rounded-[1.5rem] border border-slate-200 bg-white p-7 sm:p-9 shadow-[0_20px_70px_rgba(20,35,27,.09)]">
         <div className="mb-6">
           <Link
             href="/"
             className="text-xs font-semibold uppercase tracking-wider text-indigo-600"
           >
-            Invoice Recovery Assistant
+            <span className="inline-flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#d4f1df] text-[#153c2c] font-bold normal-case tracking-normal">IR</span>Invoice Recovery Assistant</span>
           </Link>
-          <h1 className="mt-2 text-2xl font-bold text-slate-900">
+          <h1 className="page-heading mt-4 text-[1.8rem] font-semibold text-slate-900">
             Sign in to your workspace
           </h1>
           <p className="mt-1 text-sm text-slate-600">

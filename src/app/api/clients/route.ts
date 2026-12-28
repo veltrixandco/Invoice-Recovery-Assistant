@@ -22,6 +22,10 @@ const clientSchema = z.object({
   paymentTermsDays: z.coerce.number().int().min(0).max(365).default(30),
   timezone: z.string().trim().max(60).default("UTC"),
   notes: z.string().trim().max(1000).optional().nullable(),
+  preferredChannel: z.enum(["EMAIL", "WHATSAPP", "BOTH"]).default("EMAIL"),
+  whatsappNumber: z.string().trim().max(40).optional().nullable(),
+  whatsappConsentGiven: z.boolean().default(false),
+  whatsappConsentSource: z.string().trim().max(200).optional().nullable(),
   status: z.enum(["ACTIVE", "ARCHIVED"]).default("ACTIVE"),
 });
 
@@ -159,6 +163,11 @@ export async function POST(request: Request) {
         paymentTermsDays: data.paymentTermsDays,
         timezone: data.timezone,
         notes: data.notes || null,
+        preferredChannel: data.preferredChannel,
+        whatsappNumber: data.whatsappNumber || null,
+        whatsappConsentGiven: data.whatsappConsentGiven,
+        whatsappConsentAt: data.whatsappConsentGiven ? new Date() : null,
+        whatsappConsentSource: data.whatsappConsentGiven ? (data.whatsappConsentSource || "RECORDED_BY_ORGANIZATION") : null,
         status: data.status,
       },
     });

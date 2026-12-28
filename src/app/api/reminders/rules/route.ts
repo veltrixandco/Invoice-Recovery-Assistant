@@ -14,6 +14,9 @@ const ruleSchema = z.object({
   subjectTemplate: z.string().trim().min(3).max(200),
   bodyTemplate: z.string().trim().min(10).max(4000),
   isActive: z.boolean().default(true),
+  channel: z.enum(["EMAIL", "WHATSAPP", "BOTH"]).default("EMAIL"),
+  whatsappTemplateName: z.string().trim().max(512).optional().nullable(),
+  whatsappLanguageCode: z.string().trim().max(20).default("en_US"),
 });
 
 export async function GET() {
@@ -61,7 +64,9 @@ export async function POST(request: Request) {
         name: data.name,
         triggerType: data.triggerType,
         offsetDays: data.triggerType === "ON_DUE" ? 0 : data.offsetDays,
-        channel: "EMAIL",
+        channel: data.channel,
+        whatsappTemplateName: data.whatsappTemplateName || null,
+        whatsappLanguageCode: data.whatsappLanguageCode,
         subjectTemplate: data.subjectTemplate,
         bodyTemplate: data.bodyTemplate,
         isActive: data.isActive,

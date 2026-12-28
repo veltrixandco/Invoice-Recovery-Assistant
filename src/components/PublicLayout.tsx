@@ -4,11 +4,11 @@ import { ArrowRight } from "lucide-react";
 
 export function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen flex flex-col bg-white text-slate-900">
-      <header className="border-b border-slate-200 bg-white/95 backdrop-blur sticky top-0 z-20">
+    <div className="min-h-screen flex flex-col bg-[#f5f6f2] text-slate-900">
+      <header className="border-b border-[#e5eae5] bg-white/90 backdrop-blur-xl sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="h-8 w-8 rounded-lg bg-indigo-600 text-white font-bold text-sm flex items-center justify-center">
+            <div className="h-9 w-9 rounded-xl bg-[#d4f1df] text-[#153c2c] font-bold text-sm flex items-center justify-center">
               IR
             </div>
             <span className="font-semibold text-slate-900 tracking-tight">
@@ -43,7 +43,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
             </Link>
             <Link
               href="/register"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#167653] px-4 py-2 text-sm font-medium text-white hover:bg-[#0e5c40] shadow-sm"
             >
               Start free
               <ArrowRight className="h-4 w-4" />

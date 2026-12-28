@@ -25,6 +25,12 @@ interface CustomerProfilePayload {
     timezone: string;
     notes: string | null;
     status: string;
+    preferredChannel: string;
+    whatsappNumber: string | null;
+    whatsappConsentGiven: boolean;
+    whatsappConsentAt: string | null;
+    whatsappConsentSource: string | null;
+    whatsappOptedOut: boolean;
   };
   stats: {
     invoiceCount: number;
@@ -66,6 +72,11 @@ function CustomerProfileContent() {
   const [loading, setLoading] = useState(true);
   const [notesDraft, setNotesDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  const [channel, setChannel] = useState("EMAIL");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [optedOut, setOptedOut] = useState(false);
+  const [communicationMessage, setCommunicationMessage] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -75,6 +86,10 @@ function CustomerProfileContent() {
         const d = await res.json();
         setData(d);
         setNotesDraft(d.client.notes || "");
+        setChannel(d.client.preferredChannel || "EMAIL");
+        setWhatsappNumber(d.client.whatsappNumber || "");
+        setConsent(Boolean(d.client.whatsappConsentGiven));
+        setOptedOut(Boolean(d.client.whatsappOptedOut));
       }
     } finally {
       setLoading(false);
@@ -89,6 +104,10 @@ function CustomerProfileContent() {
         const d = await res.json();
         setData(d);
         setNotesDraft(d.client.notes || "");
+        setChannel(d.client.preferredChannel || "EMAIL");
+        setWhatsappNumber(d.client.whatsappNumber || "");
+        setConsent(Boolean(d.client.whatsappConsentGiven));
+        setOptedOut(Boolean(d.client.whatsappOptedOut));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -123,6 +142,17 @@ function CustomerProfileContent() {
     } finally {
       setSavingNote(false);
     }
+  }
+
+  async function saveCommunicationPreferences() {
+    if (!data) return;
+    const response = await fetch(`/api/clients/${data.client.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preferredChannel: channel, whatsappNumber: whatsappNumber || null, whatsappConsentGiven: consent, whatsappConsentSource: consent ? "CUSTOMER_CONSENT_RECORDED_BY_ORGANIZATION" : null, whatsappOptedOut: optedOut }),
+    });
+    const result = await response.json();
+    setCommunicationMessage(response.ok ? "Communication preferences saved." : result.error || "Could not save preferences.");
+    if (response.ok) await load();
   }
 
   return (
@@ -183,6 +213,23 @@ function CustomerProfileContent() {
               </button>
             </div>
           </div>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <h2 className="font-semibold text-slate-900">Communication preferences</h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="text-xs font-medium text-slate-700">Reminder channel
+                <select value={channel} onChange={e => setChannel(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"><option value="EMAIL">Email</option><option value="WHATSAPP">WhatsApp</option><option value="BOTH">Email and WhatsApp</option></select>
+              </label>
+              <label className="text-xs font-medium text-slate-700">WhatsApp number
+                <input value={whatsappNumber} onChange={e => setWhatsappNumber(e.target.value)} placeholder="+15550142" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </label>
+              <label className="flex items-center gap-2 pt-5 text-xs text-slate-700"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> Explicit WhatsApp consent recorded</label>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={optedOut} onChange={e => setOptedOut(e.target.checked)} /> Customer opted out of WhatsApp</label>
+            <button onClick={saveCommunicationPreferences} className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white">Save preferences</button>
+            {communicationMessage && <span role="status" className="ml-3 text-xs text-slate-600">{communicationMessage}</span>}
+            {data.client.whatsappConsentAt && <p className="text-xs text-slate-500">Consent recorded {new Date(data.client.whatsappConsentAt).toLocaleString()} · {data.client.whatsappConsentSource}</p>}
+          </section>
 
           {/* Per-Currency Financial Summary */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

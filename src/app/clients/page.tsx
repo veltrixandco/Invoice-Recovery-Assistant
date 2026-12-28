@@ -38,6 +38,9 @@ export default function ClientsPage() {
   const [preferredCurrency, setPreferredCurrency] = useState("USD");
   const [paymentTermsDays, setPaymentTermsDays] = useState(30);
   const [notes, setNotes] = useState("");
+  const [preferredChannel, setPreferredChannel] = useState("EMAIL");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [whatsappConsentGiven, setWhatsappConsentGiven] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const loadClients = useCallback(async (q = "", st = statusFilter) => {
@@ -89,6 +92,10 @@ export default function ClientsPage() {
           preferredCurrency,
           paymentTermsDays,
           notes: notes || null,
+          preferredChannel,
+          whatsappNumber: whatsappNumber || null,
+          whatsappConsentGiven,
+          whatsappConsentSource: whatsappConsentGiven ? "CUSTOMER_CONSENT_RECORDED_BY_ORGANIZATION" : null,
         }),
       });
       const data = await res.json();
@@ -101,6 +108,8 @@ export default function ClientsPage() {
       setContactName("");
       setEmail("");
       setPhone("");
+      setWhatsappNumber("");
+      setWhatsappConsentGiven(false);
       setNotes("");
       await loadClients(search);
     } finally {
@@ -311,6 +320,22 @@ export default function ClientsPage() {
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">WhatsApp number</label>
+                  <input value={whatsappNumber} onChange={e => setWhatsappNumber(e.target.value)} placeholder="+15550142" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Preferred reminder channel</label>
+                  <select value={preferredChannel} onChange={e => setPreferredChannel(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                    <option value="EMAIL">Email</option><option value="WHATSAPP">WhatsApp</option><option value="BOTH">Email and WhatsApp</option>
+                  </select>
+                </div>
+                <label className="flex items-center gap-2 pt-5 text-xs text-slate-700">
+                  <input type="checkbox" checked={whatsappConsentGiven} onChange={e => setWhatsappConsentGiven(e.target.checked)} />
+                  Customer explicitly consented to WhatsApp messages
+                </label>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>

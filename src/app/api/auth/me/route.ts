@@ -20,10 +20,12 @@ export async function GET() {
   });
 
   const plan = getPlanDefinition(ctx.organization.planTier);
+  // The token is never part of the client session payload.
+  const safeOrganization = { ...ctx.organization, whatsappAccessToken: undefined };
 
   return NextResponse.json({
     user: ctx.user,
-    organization: ctx.organization,
+    organization: safeOrganization,
     role: ctx.role,
     plan,
     memberships: memberships.map((m) => ({

@@ -59,10 +59,10 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900 overflow-x-hidden">
-      <header className="border-b border-slate-200 bg-white/90 backdrop-blur sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <header className="border-b border-[#e5eae5] bg-white/90 backdrop-blur-xl sticky top-0 z-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-7 h-[72px] flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 min-w-0">
-            <div className="h-8 w-8 rounded-lg bg-indigo-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-[#d4f1df] text-[#153c2c] font-bold text-sm flex items-center justify-center shrink-0">
               IR
             </div>
             <span className="font-semibold text-slate-900 tracking-tight truncate">
@@ -78,7 +78,7 @@ export default function LandingPage() {
             </Link>
             <Link
               href="/register"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium text-white hover:bg-indigo-700 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#167653] px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-[#0e5c40] transition-colors shadow-sm"
             >
               Start free workspace
               <ArrowRight className="h-4 w-4 hidden sm:inline" />
@@ -89,34 +89,61 @@ export default function LandingPage() {
 
       <main>
         {/* Hero */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-50 border border-indigo-100 px-3 py-1 text-xs font-medium text-indigo-700 mb-6">
-              Accounts Receivable & Payment Follow-Up Platform
+        <section className="relative overflow-hidden border-b border-[#e5eae5] bg-[#f5f6f2]">
+          <div aria-hidden="true" className="absolute -right-36 -top-40 h-[34rem] w-[34rem] rounded-full bg-[#dcefe2] blur-3xl opacity-70" />
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-7 py-16 sm:py-24 lg:py-28 grid items-center gap-12 lg:grid-cols-[1.02fr_.98fr]">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#cfe5d6] bg-white/80 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[.13em] text-[#176b49] mb-6 shadow-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#36a66c]" />
+                Receivables, in a calmer rhythm
+              </div>
+              <h1 className="text-[2.8rem] sm:text-6xl lg:text-[4.15rem] font-semibold tracking-[-.055em] text-[#15221d] leading-[1.04]">
+                Get paid on time. <span className="text-[#21815a]">Keep the relationship.</span>
+              </h1>
+              <p className="mt-6 max-w-xl text-base sm:text-lg text-[#66756d] leading-8">
+                Bring invoices, payment activity, and thoughtful follow-ups into one clear workspace—so your team knows what needs attention and customers know what comes next.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link href="/register" className="inline-flex items-center gap-2 rounded-xl bg-[#167653] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(22,118,83,.18)] hover:bg-[#0e5c40] transition-colors">
+                  Create your workspace <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link href="/how-it-works" className="inline-flex items-center gap-2 rounded-xl border border-[#dce3dd] bg-white/80 px-5 py-3.5 text-sm font-semibold text-[#25352d] hover:bg-white transition-colors">
+                  See how it works
+                </Link>
+              </div>
+              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#718078]">
+                <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-[#21815a]" /> Organisation-level access controls</span>
+                <span className="inline-flex items-center gap-1.5"><Globe className="h-4 w-4 text-[#21815a]" /> Multi-currency by design</span>
+              </div>
             </div>
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-tight">
-              Recover overdue invoices without chasing clients manually.
-            </h1>
-            <p className="mt-5 text-lg text-slate-600 leading-relaxed">
-              Built for freelancers, digital agencies, consultants, and B2B
-              teams. Monitor multi-currency receivables, automate pre-due and
-              overdue follow-ups, and capture client payment commitments in one
-              auditable workspace.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link
-                href="/register"
-                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
-              >
-                Create your workspace
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                Sign in to existing account
-              </Link>
+
+            <div className="relative mx-auto w-full max-w-[610px] lg:ml-auto">
+              <div className="absolute -inset-4 rounded-[2rem] bg-white/55 blur-xl" />
+              <div className="relative overflow-hidden rounded-[1.6rem] border border-[#dce4dd] bg-white shadow-[0_28px_80px_rgba(25,52,37,.13)]">
+                <div className="flex items-center justify-between border-b border-[#edf0ed] px-5 py-4 sm:px-6">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#eaf5ef] text-[#167653]"><FileCheck2 className="h-4 w-4" /></div>
+                    <div><p className="text-sm font-semibold text-[#15221d]">Receivables overview</p><p className="mt-0.5 text-[11px] text-[#7b8881]">Sample workspace · This month</p></div>
+                  </div>
+                  <span className="rounded-full border border-[#dce9df] bg-[#f4faf6] px-2.5 py-1 text-[10px] font-semibold text-[#26744e]">SAMPLE</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3 p-4 sm:gap-4 sm:p-6">
+                  <div className="rounded-2xl bg-[#f7f9f6] p-4 sm:p-5"><p className="text-[11px] font-medium text-[#758179]">Open balance</p><p className="mt-2 text-2xl sm:text-[1.8rem] font-semibold tracking-[-.045em] text-[#17251f]">$42,850</p><p className="mt-2 text-[11px] text-[#748078]">Across 14 open invoices</p></div>
+                  <div className="rounded-2xl bg-[#f7f9f6] p-4 sm:p-5"><p className="text-[11px] font-medium text-[#758179]">Collected this month</p><p className="mt-2 text-2xl sm:text-[1.8rem] font-semibold tracking-[-.045em] text-[#167653]">$18,900</p><p className="mt-2 text-[11px] text-[#748078]">Payment activity at a glance</p></div>
+                  <div className="col-span-2 rounded-2xl border border-[#edf0ed] p-4 sm:p-5">
+                    <div className="flex items-center justify-between"><div><p className="text-xs font-semibold text-[#26362d]">Cash flow trend</p><p className="mt-1 text-[10px] text-[#86918b]">Invoiced and collected · USD</p></div><span className="rounded-lg bg-[#f5f7f4] px-2 py-1 text-[10px] text-[#68766e]">6 months</span></div>
+                    <div className="mt-5 flex h-28 items-end gap-3 border-b border-[#e9eee9] px-1 sm:gap-5">
+                      {[44, 61, 54, 78, 68, 91].map((height, index) => <div key={index} className="flex flex-1 items-end justify-center gap-1.5 h-full"><span style={{height:`${height}%`}} className="w-2.5 rounded-t-md bg-[#d7e8dc] sm:w-3"/><span style={{height:`${Math.max(18,height-23)}%`}} className="w-2.5 rounded-t-md bg-[#25845b] sm:w-3"/></div>)}
+                    </div>
+                    <div className="mt-2 flex justify-between text-[9px] font-medium text-[#94a098]"><span>JUL</span><span>AUG</span><span>SEP</span><span>OCT</span><span>NOV</span><span>DEC</span></div>
+                  </div>
+                  <div className="col-span-2 flex items-center justify-between gap-3 rounded-2xl bg-[#f4f8f4] p-4">
+                    <div className="flex min-w-0 items-center gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-xs font-semibold text-[#26744e]">NL</div><div className="min-w-0"><p className="truncate text-xs font-semibold text-[#26362d]">Northstar Labs</p><p className="mt-1 truncate text-[10px] text-[#7d8981]">INV-2026-104 · Due in 2 days</p></div></div>
+                    <div className="text-right"><p className="text-xs font-semibold text-[#26362d]">$6,500.00</p><p className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#26744e]"><span className="h-1.5 w-1.5 rounded-full bg-[#38a36c]"/>On track</p></div>
+                  </div>
+                </div>
+                <div className="border-t border-[#edf0ed] px-5 py-3 text-center text-[10px] text-[#88938c]">Illustrative sample data · Keep every balance in its own currency</div>
+              </div>
             </div>
           </div>
         </section>

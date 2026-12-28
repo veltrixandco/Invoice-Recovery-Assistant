@@ -13,6 +13,9 @@ const patchRuleSchema = z.object({
   subjectTemplate: z.string().trim().min(3).max(200).optional(),
   bodyTemplate: z.string().trim().min(10).max(4000).optional(),
   isActive: z.boolean().optional(),
+  channel: z.enum(["EMAIL", "WHATSAPP", "BOTH"]).optional(),
+  whatsappTemplateName: z.string().trim().max(512).nullable().optional(),
+  whatsappLanguageCode: z.string().trim().max(20).optional(),
 });
 
 export async function PATCH(
@@ -49,6 +52,9 @@ export async function PATCH(
           : {}),
         ...(data.bodyTemplate ? { bodyTemplate: data.bodyTemplate } : {}),
         ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+        ...(data.channel ? { channel: data.channel } : {}),
+        ...(data.whatsappTemplateName !== undefined ? { whatsappTemplateName: data.whatsappTemplateName || null } : {}),
+        ...(data.whatsappLanguageCode ? { whatsappLanguageCode: data.whatsappLanguageCode } : {}),
       },
     });
 

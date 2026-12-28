@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AppShell, SessionInfo } from "@/components/AppShell";
 import { SUPPORTED_CURRENCIES } from "@/lib/currencies";
 import { CheckCircle2 } from "lucide-react";
+import { WhatsAppConnectCard } from "@/components/WhatsAppConnectCard";
 
 interface BillingData {
   currentPlan: {
@@ -197,7 +198,8 @@ export default function SettingsPage() {
     <AppShell onSessionLoaded={handleSessionLoaded}>
       <div className="space-y-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <div className="mb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-[#24815a]">Workspace</div>
+          <h1 className="page-heading text-3xl font-semibold text-slate-900">
             Settings &amp; Subscription Billing
           </h1>
           <p className="text-sm text-slate-600 mt-0.5">
@@ -207,6 +209,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Organization Settings */}
+        <WhatsAppConnectCard />
         <div className="rounded-xl border border-slate-200 bg-white p-6">
           <h2 className="text-base font-semibold text-slate-900 mb-4">
             Organization &amp; Sender Identity

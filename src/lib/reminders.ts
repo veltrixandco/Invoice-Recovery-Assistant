@@ -3,6 +3,7 @@ import { prisma } from "./prisma";
 import { formatMoney } from "./currencies";
 import { computeBalanceCents, computeEffectiveStatus, diffDaysUtc } from "./ar";
 import { createOrgNotification } from "./notifications";
+import { sendWhatsAppTemplate } from "./whatsapp";
 
 export interface TemplateContext {
   clientName: string;
@@ -383,17 +384,32 @@ export async function runRemindersForOrganization(
 
       const subject = renderReminderTemplate(rule.subjectTemplate, ctx);
       const body = renderReminderTemplate(rule.bodyTemplate, ctx);
-
-      const dispatch = await dispatchEmail({
+      const wantsEmail = (rule.channel === "EMAIL" || rule.channel === "BOTH") && (invoice.client.preferredChannel === "EMAIL" || invoice.client.preferredChannel === "BOTH");
+      const wantsWhatsApp = (rule.channel === "WHATSAPP" || rule.channel === "BOTH") && (invoice.client.preferredChannel === "WHATSAPP" || invoice.client.preferredChannel === "BOTH");
+      let whatsappOk = false;
+      let whatsappFailed = wantsWhatsApp;
+      if (wantsWhatsApp && org.whatsappEnabled && rule.whatsappTemplateName) {
+        const wa = await sendWhatsAppTemplate({
+          organizationId: org.id, clientId: invoice.client.id, invoiceId: invoice.id, ruleId: rule.id,
+          to: invoice.client.whatsappNumber || "", templateName: rule.whatsappTemplateName,
+          languageCode: rule.whatsappLanguageCode,
+          parameters: [invoice.client.contactName, invoice.invoiceNumber, formatMoney(balance, invoice.currency), invoice.dueDate.toISOString().slice(0, 10), ctx.portalLink],
+          body, idempotencyKey: `wa:${idempotencyKey}`,
+        });
+        whatsappOk = wa.ok;
+        whatsappFailed = !wa.ok;
+      }
+      const doEmail = wantsEmail || (wantsWhatsApp && whatsappFailed && org.whatsappFallbackToEmail);
+      const dispatch = doEmail ? await dispatchEmail({
         to: invoice.client.email,
         fromName,
         fromEmail,
         replyTo: org.replyToEmail,
         subject,
         text: body,
-      });
+      }) : { deliveryMode: "LOCAL_OUTBOX" as const, status: whatsappOk ? "SENT" as const : "FAILED" as const, error: wantsWhatsApp ? "WhatsApp reminder could not be delivered." : "No eligible communication channel." };
 
-      await prisma.reminderLog.upsert({
+      if (doEmail) await prisma.reminderLog.upsert({
         where: { idempotencyKey },
         update: {
           status: dispatch.status,
@@ -415,7 +431,7 @@ export async function runRemindersForOrganization(
         },
       });
 
-      if (dispatch.status === "SENT") {
+      if (dispatch.status === "SENT" || whatsappOk) {
         sent += 1;
         sentForInvoice += 1;
         await createOrgNotification({

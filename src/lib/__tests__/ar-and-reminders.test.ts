@@ -19,6 +19,7 @@ import { getPlanDefinition, getPlanPriceCents } from "../plans";
 import { isWithinSendingWindow } from "../datetime";
 import { translate, getLocaleDirection } from "../i18n";
 import crypto from "node:crypto";
+import { decryptWhatsAppToken, encryptWhatsAppToken, normalizeWhatsAppNumber, verifyMetaWebhook } from "../whatsapp";
 import { checkRateLimit } from "../rate-limit";
 import { validateAttachmentUpload } from "../upload";
 import { validateTemplateVariables } from "../email-templates";
@@ -403,4 +404,24 @@ test("tenant and read-only permissions constrain finance operations", () => {
   assert.equal(hasPermission("READ_ONLY", "invoices:write"), false);
   assert.equal(hasPermission("READ_ONLY", "payments:record"), false);
   assert.equal(hasPermission("MEMBER", "org:manage_team"), false);
+});
+
+test("WhatsApp credentials encrypt at rest and Meta webhooks require a valid HMAC", () => {
+  const previous = process.env.WHATSAPP_TOKEN_ENCRYPTION_KEY;
+  process.env.WHATSAPP_TOKEN_ENCRYPTION_KEY = "unit-test-key-that-is-at-least-32-characters";
+  try {
+    const token = "EAAB-meta-secret-token";
+    const encrypted = encryptWhatsAppToken(token);
+    assert.notEqual(encrypted, token);
+    assert.equal(decryptWhatsAppToken(encrypted), token);
+    const secret = "meta-app-secret";
+    const body = '{"object":"whatsapp_business_account"}';
+    const signature = `sha256=${crypto.createHmac("sha256", secret).update(body).digest("hex")}`;
+    assert.equal(verifyMetaWebhook(body, signature, secret), true);
+    assert.equal(verifyMetaWebhook(`${body} `, signature, secret), false);
+    assert.equal(normalizeWhatsAppNumber("+1 (555) 010-1234"), "15550101234");
+  } finally {
+    if (previous === undefined) delete process.env.WHATSAPP_TOKEN_ENCRYPTION_KEY;
+    else process.env.WHATSAPP_TOKEN_ENCRYPTION_KEY = previous;
+  }
 });

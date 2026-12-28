@@ -22,6 +22,11 @@ export async function GET() {
     orderBy: { sentAt: "desc" },
     take: 100,
   });
+  const whatsappLogs = await prisma.whatsAppMessageLog.findMany({
+    where: { organizationId: ctx.organization.id },
+    include: { invoice: { select: { id: true, invoiceNumber: true } }, client: { select: { companyName: true } }, rule: { select: { name: true } } },
+    orderBy: { createdAt: "desc" }, take: 100,
+  });
 
-  return NextResponse.json({ logs });
+  return NextResponse.json({ logs, whatsappLogs, whatsappUsage: { monthlyLimit: ctx.organization.whatsappMonthlyLimit, estimatedCostCents: whatsappLogs.reduce((sum, log) => sum + log.estimatedCostCents, 0) } });
 }

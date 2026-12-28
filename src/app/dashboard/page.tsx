@@ -206,21 +206,22 @@ export default function DashboardPage() {
 
   return (
     <AppShell>
-      <div className="space-y-6">
+      <div className="space-y-7">
         {/* Header & Quick Actions */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">
-              Accounts Receivable Dashboard
+            <div className="mb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-[#24815a]">Workspace overview</div>
+            <h1 className="page-heading text-3xl sm:text-[2.1rem] font-semibold text-slate-900">
+              Good to see you again.
             </h1>
-            <p className="text-sm text-slate-600 mt-0.5">
-              Per-currency receivables, aging trends, and follow-up activity.
+            <p className="text-sm text-slate-600 mt-2">
+              Here&apos;s the latest across your receivables and follow-ups.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/invoices"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700 shadow-sm"
             >
               <Plus className="h-3.5 w-3.5" /> Create Invoice
             </Link>
@@ -258,7 +259,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Filters Bar */}
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 text-xs shadow-sm">
           <div className="flex items-center gap-2">
             <span className="font-medium text-slate-600">Period:</span>
             <select
@@ -394,7 +395,7 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-4">
                 {data.currencySummaries.map((cs) => (
-                  <div key={cs.currency} className="space-y-2">
+                  <div key={cs.currency} className="space-y-3">
                     <div className="flex items-center justify-between">
                       <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                         {cs.currency} Receivables Summary
@@ -405,7 +406,7 @@ export default function DashboardPage() {
                         with pending payments
                       </span>
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                       <div className="rounded-xl border border-slate-200 bg-white p-4">
                         <div className="text-xs text-slate-500">
                           Total Outstanding ({cs.currency})

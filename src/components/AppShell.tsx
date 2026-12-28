@@ -139,24 +139,24 @@ export function AppShell({
   if (!session) return null;
 
   const sidebarContent = (isCollapsed: boolean) => (
-    <div
-      className={`flex h-full flex-col justify-between bg-slate-900 text-slate-100 p-3 transition-all duration-150 ${
+      <div
+      className={`flex h-full flex-col justify-between bg-[#17251f] text-slate-100 p-3 transition-all duration-150 ${
         isCollapsed ? "w-16" : "w-60"
       }`}
     >
       <div>
-        <div className="flex items-center justify-between px-1.5 py-2.5 mb-4 border-b border-slate-800">
+        <div className="flex items-center justify-between px-1.5 py-3 mb-5 border-b border-white/10">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="h-8 w-8 rounded-lg bg-indigo-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
-              IR
+            <div className="h-9 w-9 rounded-xl bg-[#b9e6c9] flex items-center justify-center text-[#123a2a] font-bold text-sm shrink-0 shadow-sm">
+              <span aria-hidden="true">IR</span>
             </div>
             {!isCollapsed && (
               <div className="min-w-0">
-                <div className="text-sm font-semibold leading-tight truncate">
+                <div className="text-[13px] font-semibold leading-tight truncate tracking-tight">
                   Invoice Recovery
                 </div>
-                <div className="text-[11px] text-slate-400 truncate">
-                  {session.organization.name}
+                <div className="text-[10px] text-slate-400 truncate mt-1">
+                  RECEIVABLES WORKSPACE
                 </div>
               </div>
             )}
@@ -170,7 +170,7 @@ export function AppShell({
           </button>
         </div>
 
-        <nav className="space-y-1">
+        <nav className="space-y-1.5" aria-label="Main navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -183,8 +183,8 @@ export function AppShell({
                 title={isCollapsed ? item.label : undefined}
                 className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
                   active
-                    ? "bg-indigo-600 text-white"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                  ? "bg-[#d4f1df] text-[#153c2c] shadow-sm"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -210,12 +210,12 @@ export function AppShell({
         </nav>
       </div>
 
-      <div className="border-t border-slate-800 pt-3 space-y-2">
+        <div className="border-t border-white/10 pt-3 space-y-2">
         {!isCollapsed && (
-          <div className="rounded-lg bg-slate-800/70 px-3 py-2 text-xs">
+            <div className="rounded-xl bg-white/[0.07] px-3 py-3 text-xs border border-white/[0.06]">
             <div className="flex items-center justify-between text-slate-300">
               <span className="flex items-center gap-1.5 font-medium">
-                <ShieldCheck className="h-3.5 w-3.5 text-indigo-400" />
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
                 {session.organization.planTier}
               </span>
               <span className="font-mono text-slate-400">
@@ -227,10 +227,10 @@ export function AppShell({
             </div>
           </div>
         )}
-        <button
+          <button
           onClick={handleLogout}
           title={isCollapsed ? "Sign out" : undefined}
-          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
         >
           <LogOut className="h-4 w-4 shrink-0" />
           {!isCollapsed && <span>Sign out</span>}
@@ -240,7 +240,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen flex bg-slate-50">
+    <div className="min-h-screen flex bg-[#f5f6f2]">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block shrink-0">
         {sidebarContent(collapsed)}
@@ -260,7 +260,7 @@ export function AppShell({
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Navigation Bar */}
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white border-b border-slate-200 px-4 sm:px-6 h-14">
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white/90 backdrop-blur-xl border-b border-[#e5eae5] px-4 sm:px-7 h-[68px]">
           <div className="flex items-center gap-2.5">
             <button
               onClick={() => setMobileOpen(true)}
@@ -319,7 +319,7 @@ export function AppShell({
               value={globalQuery}
               onChange={(e) => setGlobalQuery(e.target.value)}
               placeholder="Search invoices or customers..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs focus:bg-white focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-[#f7f8f6] pl-8 pr-3 py-2 text-xs focus:bg-white focus:border-indigo-500 focus:outline-none"
             />
           </form>
 
@@ -352,7 +352,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-9 max-w-[1480px] w-full mx-auto">
           {children}
         </main>
       </div>
