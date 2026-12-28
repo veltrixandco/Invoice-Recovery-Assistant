@@ -75,6 +75,12 @@ export async function GET(
       effectiveStatus: computeEffectiveStatus(invoice),
       promisedPaymentDate: invoice.promisedPaymentDate,
       description: invoice.description,
+      paymentTerms: invoice.paymentTerms,
+      paymentInstructions: invoice.paymentInstructions,
+      paymentLink:
+        invoice.paymentLink && /^https?:\/\//i.test(invoice.paymentLink)
+          ? invoice.paymentLink
+          : null,
       organization: invoice.organization,
       client: invoice.client,
       payments: invoice.payments,

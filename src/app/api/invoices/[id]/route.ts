@@ -18,8 +18,10 @@ const updateInvoiceSchema = z.object({
       "MARK_DISPUTED",
       "SEND",
       "DUPLICATE",
+      "CREATE_NEXT_CYCLE",
     ])
     .optional(),
+  cycleDays: z.coerce.number().int().min(7).max(365).optional(),
   title: z.string().trim().max(150).nullable().optional(),
   status: z
     .enum(["DRAFT", "OPEN", "SENT", "DISPUTED", "VOID", "WRITTEN_OFF", "OVERDUE"])
@@ -110,6 +112,72 @@ export async function PATCH(
 
     const body = await request.json();
     const data = updateInvoiceSchema.parse(body);
+
+    if (data.action === "CREATE_NEXT_CYCLE") {
+      const cycleDays = data.cycleDays ?? 30;
+      const nextIssueDate = new Date(
+        existing.issueDate.getTime() + cycleDays * 86_400_000
+      );
+      const nextDueDate = new Date(
+        existing.dueDate.getTime() + cycleDays * 86_400_000
+      );
+      const cycleTag = nextIssueDate.toISOString().slice(0, 7).replace("-", "");
+      const candidateNumber = `${existing.invoiceNumber}-${cycleTag}`;
+      const existingConflict = await prisma.invoice.findUnique({
+        where: {
+          organizationId_invoiceNumber: {
+            organizationId: existing.organizationId,
+            invoiceNumber: candidateNumber,
+          },
+        },
+        select: { id: true },
+      });
+      const nextInvoiceNumber = existingConflict
+        ? `${candidateNumber}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`
+        : candidateNumber;
+
+      const recurring = await prisma.invoice.create({
+        data: {
+          organizationId: existing.organizationId,
+          clientId: existing.clientId,
+          invoiceNumber: nextInvoiceNumber,
+          title: existing.title,
+          currency: existing.currency,
+          subtotalCents: existing.subtotalCents,
+          discountCents: existing.discountCents,
+          taxLabel: existing.taxLabel,
+          taxCents: existing.taxCents,
+          totalCents: existing.totalCents,
+          paidCents: 0,
+          issueDate: nextIssueDate,
+          dueDate: nextDueDate,
+          status: "DRAFT",
+          portalToken: crypto.randomBytes(18).toString("hex"),
+          paymentTerms: existing.paymentTerms,
+          paymentInstructions: existing.paymentInstructions,
+          paymentLink: existing.paymentLink,
+          description: existing.description,
+          lineItems: {
+            create: existing.lineItems.map((li) => ({
+              description: li.description,
+              quantity: li.quantity,
+              unitPriceCents: li.unitPriceCents,
+              lineTotalCents: li.lineTotalCents,
+              sortOrder: li.sortOrder,
+            })),
+          },
+        },
+      });
+      await recordAuditLog({
+        actorUserId: ctx.user.id,
+        organizationId: ctx.organization.id,
+        action: "INVOICE_RECURRING_CREATED",
+        targetType: "Invoice",
+        targetId: recurring.id,
+        metadata: { sourceInvoiceId: existing.id, cycleDays },
+      });
+      return NextResponse.json({ invoice: recurring }, { status: 201 });
+    }
 
     if (data.action === "DUPLICATE") {
       const copyNum = `${existing.invoiceNumber}-COPY-${Math.random()

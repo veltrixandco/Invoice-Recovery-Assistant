@@ -116,6 +116,7 @@ function InvoiceDetailContent() {
   const [noteSubmitting, setNoteSubmitting] = useState(false);
 
   const [reminding, setReminding] = useState(false);
+  const [cycleDays, setCycleDays] = useState(30);
 
   const loadInvoice = useCallback(async () => {
     setLoading(true);
@@ -251,7 +252,14 @@ function InvoiceDetailContent() {
   }
 
   async function runLifecycleAction(
-    action: "ARCHIVE" | "VOID" | "WRITE_OFF" | "MARK_DISPUTED" | "DUPLICATE"
+    action:
+      | "ARCHIVE"
+      | "VOID"
+      | "WRITE_OFF"
+      | "MARK_DISPUTED"
+      | "DUPLICATE"
+      | "CREATE_NEXT_CYCLE",
+    extra?: { cycleDays?: number }
   ) {
     if (!invoice) return;
     setError("");
@@ -259,11 +267,17 @@ function InvoiceDetailContent() {
     const res = await fetch(`/api/invoices/${invoice.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify({ action, ...extra }),
     });
     const data = await res.json();
     if (!res.ok) {
       setError(data.error || "Action failed");
+      return;
+    }
+    if (action === "CREATE_NEXT_CYCLE" && data.invoice?.id) {
+      setBanner(
+        `Created next recurring draft invoice ${data.invoice.invoiceNumber}.`
+      );
       return;
     }
     setBanner(`Action ${action.replace(/_/g, " ")} completed.`);
@@ -321,6 +335,29 @@ function InvoiceDetailContent() {
                 <CopyPlus className="h-3.5 w-3.5" />
                 Duplicate
               </button>
+              <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+                <select
+                  aria-label="Recurring cycle"
+                  value={cycleDays}
+                  onChange={(e) => setCycleDays(Number(e.target.value))}
+                  className="bg-white px-2 py-2 text-xs text-slate-700 border-r border-slate-200 focus:outline-none"
+                >
+                  <option value={7}>Weekly</option>
+                  <option value={14}>Bi-weekly</option>
+                  <option value={30}>Monthly</option>
+                  <option value={90}>Quarterly</option>
+                  <option value={365}>Yearly</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() =>
+                    runLifecycleAction("CREATE_NEXT_CYCLE", { cycleDays })
+                  }
+                  className="px-3 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                >
+                  Next Cycle
+                </button>
+              </div>
               <button
                 onClick={() => runLifecycleAction("VOID")}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"

@@ -7,8 +7,10 @@ import { getPlanDefinition } from "./plans";
 import {
   detectEmailProvider,
   dispatchViaProvider,
+  EmailAttachment,
   EmailProviderMode,
 } from "./email-provider";
+import { generateInvoicePdfBuffer } from "./invoice-pdf";
 
 export interface TemplateContext {
   clientName: string;
@@ -93,6 +95,7 @@ async function dispatchEmail(params: {
   replyTo?: string | null;
   subject: string;
   text: string;
+  attachments?: EmailAttachment[];
 }): Promise<{
   deliveryMode: EmailProviderMode;
   status: "SENT" | "FAILED";
@@ -105,6 +108,7 @@ async function dispatchEmail(params: {
     replyTo: params.replyTo,
     subject: params.subject,
     text: params.text,
+    attachments: params.attachments,
   });
 }
 
@@ -263,6 +267,7 @@ export async function runRemindersForOrganization(
         },
         include: {
           client: true,
+          lineItems: { orderBy: { sortOrder: "asc" } },
           reminderLogs: {
             select: { ruleId: true, status: true, idempotencyKey: true },
           },
@@ -453,14 +458,34 @@ export async function runRemindersForOrganization(
           }
         }
       }
-      const dispatch = doEmail ? await dispatchEmail({
-        to: invoice.client.email,
-        fromName,
-        fromEmail,
-        replyTo: org.replyToEmail,
-        subject,
-        text: body,
-      }) : { deliveryMode: "LOCAL_OUTBOX" as const, status: whatsappOk ? "SENT" as const : "FAILED" as const, error: wantsWhatsApp ? "WhatsApp reminder could not be delivered." : "No eligible communication channel." };
+      const dispatch = doEmail ? await (async () => {
+        let attachments: EmailAttachment[] | undefined;
+        try {
+          const pdf = await generateInvoicePdfBuffer({
+            ...invoice,
+            organization: org,
+            client: invoice.client,
+          });
+          attachments = [
+            {
+              filename: `invoice-${invoice.invoiceNumber}.pdf`,
+              content: pdf,
+              contentType: "application/pdf",
+            },
+          ];
+        } catch (err) {
+          console.error("Failed to generate reminder PDF attachment", err);
+        }
+        return dispatchEmail({
+          to: invoice.client.email,
+          fromName,
+          fromEmail,
+          replyTo: org.replyToEmail,
+          subject,
+          text: body,
+          attachments,
+        });
+      })() : { deliveryMode: "LOCAL_OUTBOX" as const, status: whatsappOk ? "SENT" as const : "FAILED" as const, error: wantsWhatsApp ? "WhatsApp reminder could not be delivered." : "No eligible communication channel." };
 
       if (emailLogId) await prisma.reminderLog.update({
         where: { id: emailLogId },
@@ -514,6 +539,7 @@ export async function sendManualInvoiceReminder(params: {
     include: {
       client: true,
       organization: true,
+      lineItems: { orderBy: { sortOrder: "asc" } },
     },
   });
 
@@ -551,6 +577,20 @@ export async function sendManualInvoiceReminder(params: {
     ? renderReminderTemplate(params.body, ctx)
     : defaultBody;
 
+  let attachments: EmailAttachment[] | undefined;
+  try {
+    const pdf = await generateInvoicePdfBuffer(invoice);
+    attachments = [
+      {
+        filename: `invoice-${invoice.invoiceNumber}.pdf`,
+        content: pdf,
+        contentType: "application/pdf",
+      },
+    ];
+  } catch (err) {
+    console.error("Failed to generate manual reminder PDF attachment", err);
+  }
+
   const dispatch = await dispatchEmail({
     to: invoice.client.email,
     fromName: invoice.organization.senderName || invoice.organization.name,
@@ -561,6 +601,7 @@ export async function sendManualInvoiceReminder(params: {
     replyTo: invoice.organization.replyToEmail,
     subject,
     text: body,
+    attachments,
   });
 
   const log = await prisma.reminderLog.create({

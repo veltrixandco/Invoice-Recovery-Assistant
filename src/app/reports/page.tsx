@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { formatMoney } from "@/lib/currencies";
-import { Download } from "lucide-react";
+import { Download, Mail } from "lucide-react";
 
 interface CurrencyReport {
   currency: string;
@@ -50,6 +50,8 @@ export default function ReportsPage() {
   const [currency, setCurrency] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [digestMessage, setDigestMessage] = useState("");
+  const [sendingDigest, setSendingDigest] = useState(false);
   const [canExportPdf, setCanExportPdf] = useState(false);
 
   useEffect(() => {
@@ -93,6 +95,32 @@ export default function ReportsPage() {
     URL.revokeObjectURL(url);
   }
 
+  async function handleSendDigest() {
+    setError("");
+    setDigestMessage("");
+    setSendingDigest(true);
+    try {
+      const res = await fetch("/api/reports/digest", { method: "POST" });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(payload.error || "Could not send weekly digest");
+        return;
+      }
+      if (payload.status === "SENT") {
+        setDigestMessage(
+          `Weekly cashflow digest sent to ${payload.recipient} (${payload.deliveryMode}).`
+        );
+      } else {
+        setError(
+          payload.error ||
+            "No email provider is configured. Configure Resend, Postmark, or SMTP to send digest emails."
+        );
+      }
+    } finally {
+      setSendingDigest(false);
+    }
+  }
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -119,6 +147,15 @@ export default function ReportsPage() {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={handleSendDigest}
+              disabled={sendingDigest}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <Mail className="h-3.5 w-3.5" />
+              {sendingDigest ? "Sending..." : "Send Weekly Digest"}
+            </button>
             <button
               onClick={handleExportCsv}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
@@ -148,6 +185,11 @@ export default function ReportsPage() {
           </div>
         </div>
 
+        {digestMessage && (
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+            {digestMessage}
+          </div>
+        )}
         {error && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
             {error}

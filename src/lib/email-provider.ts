@@ -27,12 +27,19 @@ export function buildPlatformSenderAddress(orgName: string): {
   };
 }
 
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+}
+
 export async function dispatchViaProvider(params: {
   to: string;
   orgName: string;
   replyTo?: string | null;
   subject: string;
   text: string;
+  attachments?: EmailAttachment[];
 }): Promise<{
   deliveryMode: EmailProviderMode;
   status: "SENT" | "FAILED";
@@ -64,6 +71,14 @@ export async function dispatchViaProvider(params: {
           reply_to: params.replyTo || undefined,
           subject: params.subject,
           text: params.text,
+          ...(params.attachments?.length
+            ? {
+                attachments: params.attachments.map((att) => ({
+                  filename: att.filename,
+                  content: att.content.toString("base64"),
+                })),
+              }
+            : {}),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -102,6 +117,15 @@ export async function dispatchViaProvider(params: {
           ReplyTo: params.replyTo || undefined,
           Subject: params.subject,
           TextBody: params.text,
+          ...(params.attachments?.length
+            ? {
+                Attachments: params.attachments.map((att) => ({
+                  Name: att.filename,
+                  Content: att.content.toString("base64"),
+                  ContentType: att.contentType,
+                })),
+              }
+            : {}),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -143,6 +167,15 @@ export async function dispatchViaProvider(params: {
       replyTo: params.replyTo || undefined,
       subject: params.subject,
       text: params.text,
+      ...(params.attachments?.length
+        ? {
+            attachments: params.attachments.map((att) => ({
+              filename: att.filename,
+              content: att.content,
+              contentType: att.contentType,
+            })),
+          }
+        : {}),
     });
 
     return {
