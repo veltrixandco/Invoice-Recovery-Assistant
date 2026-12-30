@@ -61,14 +61,14 @@ export async function seedDefaultReminderRules(organizationId: string, limit = 6
       },
       {
         organizationId,
-        name: "Second overdue reminder",
+        name: "Third overdue reminder",
         triggerType: "AFTER_DUE",
         offsetDays: 14,
         channel: "EMAIL",
         subjectTemplate:
-          "Thank you for the update on invoice {{invoice_number}}",
+          "Third reminder: Invoice {{invoice_number}} is 14 days overdue",
         bodyTemplate:
-          "Hello {{customer_name}},\n\nThank you for sharing your payment plans for invoice {{invoice_number}}. You can review the invoice here: {{payment_link}}\n\nKind regards,\n{{business_signature}}",
+          "Hello {{customer_name}},\n\nInvoice {{invoice_number}} for {{remaining_balance}} is now 14 days past due (originally due {{due_date}}). Please confirm your payment date or reply if anything needs attention.\n\nInvoice details: {{payment_link}}\n\nKind regards,\n{{business_signature}}",
         isActive: true,
         sortOrder: 5,
       },
